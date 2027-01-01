@@ -1,4 +1,5 @@
 *.log
+dump.rdb
 .DS_Store
 .env
 .env.backup
