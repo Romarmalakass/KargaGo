@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import api from '@/lib/api';
 import { getEcho } from '@/lib/echo';
+import { fetchDrivingRoute } from '@/lib/route';
 import CustomerShell from '@/components/CustomerShell';
 import MapCanvas, { MapMarkerPoint } from '@/components/MapCanvas';
 import { Booking } from '@/types/logistics';
@@ -30,6 +31,7 @@ export default function LiveTrackingPage() {
     const [booking, setBooking] = useState<Booking | null>(null);
     const [loading, setLoading] = useState(true);
     const [driverCoords, setDriverCoords] = useState<{ lat: number; lng: number } | null>(null);
+    const [routeCoords, setRouteCoords] = useState<[number, number][]>([]);
     const [menuOpen, setMenuOpen] = useState(false);
     const [copiedBanner, setCopiedBanner] = useState(false);
     const [simulating, setSimulating] = useState(false);
@@ -167,6 +169,22 @@ export default function LiveTrackingPage() {
         fetchBooking();
     };
 
+    const isFindingDriver = !booking?.driver && booking ? ['AVAILABLE', 'OFFER_RECEIVED'].includes(booking.status) : false;
+    const isFinished = booking ? (booking.status === 'DELIVERED' || booking.status === 'COMPLETED') : false;
+    const goingToDropoff = booking ? ['PACKAGE_PICKED_UP', 'IN_TRANSIT', 'ARRIVED_AT_DROPOFF'].includes(booking.status) : false;
+
+    useEffect(() => {
+        if (!booking) return;
+        const toLat = goingToDropoff ? Number(booking.dropoff_lat) : Number(booking.pickup_lat);
+        const toLng = goingToDropoff ? Number(booking.dropoff_lng) : Number(booking.pickup_lng);
+        const fromLat = driverCoords ? driverCoords.lat : Number(booking.pickup_lat);
+        const fromLng = driverCoords ? driverCoords.lng : Number(booking.pickup_lng);
+        const destLat = driverCoords ? toLat : Number(booking.dropoff_lat);
+        const destLng = driverCoords ? toLng : Number(booking.dropoff_lng);
+
+        fetchDrivingRoute(fromLat, fromLng, destLat, destLng).then(setRouteCoords);
+    }, [booking?.id, booking?.status, driverCoords?.lat, driverCoords?.lng, goingToDropoff]);
+
     if (loading || !booking) {
         return (
             <CustomerShell hideBottomNav>
@@ -176,10 +194,6 @@ export default function LiveTrackingPage() {
             </CustomerShell>
         );
     }
-
-    const isFindingDriver = !booking.driver && ['AVAILABLE', 'OFFER_RECEIVED'].includes(booking.status);
-    const isFinished = booking.status === 'DELIVERED' || booking.status === 'COMPLETED';
-    const goingToDropoff = ['PACKAGE_PICKED_UP', 'IN_TRANSIT', 'ARRIVED_AT_DROPOFF'].includes(booking.status);
 
     // Picture 9: Full-Screen Clean Chat View
     if (chatOpen) {
@@ -384,6 +398,7 @@ export default function LiveTrackingPage() {
                         zoom={15}
                         fitBounds={!isFindingDriver}
                         markers={markers}
+                        routeCoordinates={routeCoords}
                         showRadar={isFindingDriver}
                         showControls={!isFindingDriver}
                         heightClass="h-full w-full"

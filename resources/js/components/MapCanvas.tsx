@@ -80,14 +80,39 @@ function createPinElement(m: MapMarkerPoint, showRadar: boolean): HTMLElement {
         const eta = document.createElement('div');
         eta.style.background = '#FFFFFF';
         eta.style.color = '#292929';
-        eta.style.padding = '4px 10px';
+        eta.style.padding = '5px 10px';
         eta.style.borderRadius = '10px';
-        eta.style.fontSize = '12px';
-        eta.style.fontWeight = '700';
         eta.style.boxShadow = '0 4px 14px rgba(0,0,0,0.16)';
         eta.style.marginBottom = '6px';
         eta.style.whiteSpace = 'nowrap';
-        eta.innerText = m.etaText;
+        eta.style.display = 'flex';
+        eta.style.alignItems = 'center';
+        eta.style.gap = '4px';
+
+        const match = m.etaText.match(/^(\d+)\s+(.+)$/);
+        if (match) {
+            const num = document.createElement('span');
+            num.style.fontSize = '15px';
+            num.style.fontWeight = '800';
+            num.style.lineHeight = '1';
+            num.innerText = match[1];
+
+            const unit = document.createElement('span');
+            unit.style.fontSize = '10px';
+            unit.style.fontWeight = '600';
+            unit.style.lineHeight = '1.1';
+            unit.style.color = '#6B7280';
+            unit.style.maxWidth = '34px';
+            unit.style.whiteSpace = 'normal';
+            unit.innerText = match[2];
+
+            eta.appendChild(num);
+            eta.appendChild(unit);
+        } else {
+            eta.style.fontSize = '12px';
+            eta.style.fontWeight = '700';
+            eta.innerText = m.etaText;
+        }
         wrapper.appendChild(eta);
     }
 
@@ -130,11 +155,11 @@ function createPinElement(m: MapMarkerPoint, showRadar: boolean): HTMLElement {
             pin.style.position = 'relative';
             pin.style.zIndex = '2';
         } else {
-            pin.style.width = '24px';
-            pin.style.height = '24px';
+            pin.style.width = '28px';
+            pin.style.height = '28px';
             pin.style.borderRadius = '9999px';
-            pin.style.background = '#FF6B00';
-            pin.style.border = '3px solid #FFFFFF';
+            pin.style.background = '#FFFFFF';
+            pin.style.border = '6px solid #FF6B00';
             pin.style.boxShadow = '0 4px 12px rgba(255,107,0,0.45)';
         }
     } else if (m.type === 'dropoff') {
@@ -204,6 +229,7 @@ export default function MapCanvas({
     const mapRef = useRef<maplibregl.Map | null>(null);
     const activeMarkersRef = useRef<maplibregl.Marker[]>([]);
     const mapLoadedRef = useRef(false);
+    const latestLineCoordsRef = useRef<number[][]>([]);
 
     useEffect(() => {
         if (!containerRef.current || mapRef.current) return;
@@ -229,7 +255,10 @@ export default function MapCanvas({
                     data: {
                         type: 'Feature',
                         properties: {},
-                        geometry: { type: 'LineString', coordinates: [] },
+                        geometry: {
+                            type: 'LineString',
+                            coordinates: latestLineCoordsRef.current.length >= 2 ? latestLineCoordsRef.current : [],
+                        },
                     },
                 });
                 map.addLayer({
@@ -249,6 +278,8 @@ export default function MapCanvas({
             }
         });
 
+        const delayedResize = setTimeout(() => map.resize(), 180);
+
         if (onMapClick) {
             map.on('click', (e: maplibregl.MapMouseEvent) => {
                 onMapClick(Number(e.lngLat.lat.toFixed(6)), Number(e.lngLat.lng.toFixed(6)));
@@ -263,6 +294,7 @@ export default function MapCanvas({
         mapRef.current = map;
 
         return () => {
+            clearTimeout(delayedResize);
             ro.disconnect();
             activeMarkersRef.current.forEach((mk) => mk.remove());
             activeMarkersRef.current = [];
@@ -314,6 +346,8 @@ export default function MapCanvas({
                       .filter((m) => m.type === 'pickup' || m.type === 'stop' || m.type === 'dropoff' || m.type === 'driver')
                       .map((m) => [m.lng, m.lat]);
 
+        latestLineCoordsRef.current = lineCoords;
+
         const updateRouteLayer = () => {
             const src = map.getSource('kargago-route') as maplibregl.GeoJSONSource | undefined;
             if (src) {
@@ -330,8 +364,6 @@ export default function MapCanvas({
 
         if (mapLoadedRef.current) {
             updateRouteLayer();
-        } else {
-            map.once('load', updateRouteLayer);
         }
 
         if (fitBounds && validCount >= 2) {
