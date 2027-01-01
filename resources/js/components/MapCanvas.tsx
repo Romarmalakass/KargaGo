@@ -1,0 +1,351 @@
+import React, { useEffect, useRef } from 'react';
+import * as maplibregl from 'maplibre-gl';
+
+export interface MapMarkerPoint {
+    id?: string | number;
+    lat: number;
+    lng: number;
+    label: string;
+    type: 'pickup' | 'stop' | 'dropoff' | 'driver' | 'online_driver';
+    draggable?: boolean;
+    onDragEnd?: (lat: number, lng: number) => void;
+    etaText?: string;
+}
+
+interface MapCanvasProps {
+    center?: [number, number];
+    zoom?: number;
+    markers: MapMarkerPoint[];
+    routeCoordinates?: [number, number][];
+    heightClass?: string;
+    fitBounds?: boolean;
+    showRadar?: boolean;
+    showControls?: boolean;
+    onMapClick?: (lat: number, lng: number) => void;
+}
+
+const MAPLIBRE_STYLE: maplibregl.StyleSpecification = {
+    version: 8,
+    sources: {
+        'esri-light-base': {
+            type: 'raster',
+            tiles: [
+                'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+            ],
+            tileSize: 256,
+            maxzoom: 16,
+            attribution: 'Tiles &copy; Esri',
+        },
+        'esri-light-ref': {
+            type: 'raster',
+            tiles: [
+                'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+            ],
+            tileSize: 256,
+            maxzoom: 16,
+        },
+    },
+    layers: [
+        {
+            id: 'esri-light-base-layer',
+            type: 'raster',
+            source: 'esri-light-base',
+            minzoom: 0,
+            maxzoom: 20,
+            paint: {
+                'raster-brightness-min': 0.04,
+                'raster-contrast': -0.05,
+                'raster-saturation': 0.25,
+                'raster-hue-rotate': 195,
+            },
+        },
+        {
+            id: 'esri-light-ref-layer',
+            type: 'raster',
+            source: 'esri-light-ref',
+            minzoom: 0,
+            maxzoom: 20,
+        },
+    ],
+};
+
+function createPinElement(m: MapMarkerPoint, showRadar: boolean): HTMLElement {
+    const wrapper = document.createElement('div');
+    wrapper.style.position = 'relative';
+    wrapper.style.display = 'flex';
+    wrapper.style.flexDirection = 'column';
+    wrapper.style.alignItems = 'center';
+
+    if (m.etaText) {
+        const eta = document.createElement('div');
+        eta.style.background = '#FFFFFF';
+        eta.style.color = '#292929';
+        eta.style.padding = '4px 10px';
+        eta.style.borderRadius = '10px';
+        eta.style.fontSize = '12px';
+        eta.style.fontWeight = '700';
+        eta.style.boxShadow = '0 4px 14px rgba(0,0,0,0.16)';
+        eta.style.marginBottom = '6px';
+        eta.style.whiteSpace = 'nowrap';
+        eta.innerText = m.etaText;
+        wrapper.appendChild(eta);
+    }
+
+    if (showRadar && m.type === 'pickup') {
+        const outerRing = document.createElement('div');
+        outerRing.style.position = 'absolute';
+        outerRing.style.width = '128px';
+        outerRing.style.height = '128px';
+        outerRing.style.borderRadius = '9999px';
+        outerRing.style.background = 'rgba(255, 107, 0, 0.14)';
+        outerRing.style.top = '50%';
+        outerRing.style.left = '50%';
+        outerRing.style.marginTop = '-64px';
+        outerRing.style.marginLeft = '-64px';
+        outerRing.style.pointerEvents = 'none';
+        wrapper.appendChild(outerRing);
+
+        const innerRing = document.createElement('div');
+        innerRing.className = 'kargago-radar-ring';
+        innerRing.style.position = 'absolute';
+        innerRing.style.width = '64px';
+        innerRing.style.height = '64px';
+        innerRing.style.borderRadius = '9999px';
+        innerRing.style.background = 'rgba(255, 107, 0, 0.24)';
+        innerRing.style.top = '50%';
+        innerRing.style.left = '50%';
+        innerRing.style.marginTop = '-32px';
+        innerRing.style.marginLeft = '-32px';
+        innerRing.style.pointerEvents = 'none';
+        wrapper.appendChild(innerRing);
+    }
+
+    const pin = document.createElement('div');
+    if (m.type === 'pickup') {
+        if (showRadar) {
+            pin.style.width = '14px';
+            pin.style.height = '14px';
+            pin.style.borderRadius = '9999px';
+            pin.style.background = '#FF6B00';
+            pin.style.position = 'relative';
+            pin.style.zIndex = '2';
+        } else {
+            pin.style.width = '24px';
+            pin.style.height = '24px';
+            pin.style.borderRadius = '9999px';
+            pin.style.background = '#FF6B00';
+            pin.style.border = '3px solid #FFFFFF';
+            pin.style.boxShadow = '0 4px 12px rgba(255,107,0,0.45)';
+        }
+    } else if (m.type === 'dropoff') {
+        pin.style.width = '30px';
+        pin.style.height = '30px';
+        pin.style.borderRadius = '9999px';
+        pin.style.background = '#292929';
+        pin.style.border = '3px solid #FFFFFF';
+        pin.style.color = '#FFFFFF';
+        pin.style.fontWeight = '800';
+        pin.style.fontSize = '11px';
+        pin.style.display = 'flex';
+        pin.style.alignItems = 'center';
+        pin.style.justifyContent = 'center';
+        pin.style.boxShadow = '0 4px 12px rgba(0,0,0,0.28)';
+        pin.innerText = 'D';
+    } else if (m.type === 'stop') {
+        pin.style.width = '26px';
+        pin.style.height = '26px';
+        pin.style.borderRadius = '9999px';
+        pin.style.background = '#F59E0B';
+        pin.style.border = '2.5px solid #FFFFFF';
+        pin.style.color = '#FFFFFF';
+        pin.style.fontWeight = '800';
+        pin.style.fontSize = '11px';
+        pin.style.display = 'flex';
+        pin.style.alignItems = 'center';
+        pin.style.justifyContent = 'center';
+        pin.innerText = m.label || 'S';
+    } else if (m.type === 'driver') {
+        pin.style.width = '36px';
+        pin.style.height = '36px';
+        pin.style.borderRadius = '9999px';
+        pin.style.background = '#FF6B00';
+        pin.style.border = '3px solid #FFFFFF';
+        pin.style.color = '#FFFFFF';
+        pin.style.fontSize = '16px';
+        pin.style.display = 'flex';
+        pin.style.alignItems = 'center';
+        pin.style.justifyContent = 'center';
+        pin.style.boxShadow = '0 6px 16px rgba(255,107,0,0.45)';
+        pin.innerText = '🛵';
+    } else {
+        pin.style.width = '18px';
+        pin.style.height = '18px';
+        pin.style.borderRadius = '9999px';
+        pin.style.background = '#FF6B00';
+        pin.style.border = '2px solid #FFFFFF';
+    }
+
+    wrapper.appendChild(pin);
+    return wrapper;
+}
+
+export default function MapCanvas({
+    center = [14.5566, 121.0235],
+    zoom = 14,
+    markers,
+    routeCoordinates,
+    heightClass = 'h-full w-full',
+    fitBounds = true,
+    showRadar = false,
+    showControls = true,
+    onMapClick,
+}: MapCanvasProps) {
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const mapRef = useRef<maplibregl.Map | null>(null);
+    const activeMarkersRef = useRef<maplibregl.Marker[]>([]);
+    const mapLoadedRef = useRef(false);
+
+    useEffect(() => {
+        if (!containerRef.current || mapRef.current) return;
+
+        const map = new maplibregl.Map({
+            container: containerRef.current,
+            style: MAPLIBRE_STYLE,
+            center: [center[1], center[0]],
+            zoom,
+            attributionControl: false,
+        });
+
+        if (showControls) {
+            map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+        }
+
+        map.on('load', () => {
+            mapLoadedRef.current = true;
+            map.resize();
+            if (!map.getSource('kargago-route')) {
+                map.addSource('kargago-route', {
+                    type: 'geojson',
+                    data: {
+                        type: 'Feature',
+                        properties: {},
+                        geometry: { type: 'LineString', coordinates: [] },
+                    },
+                });
+                map.addLayer({
+                    id: 'kargago-route-line',
+                    type: 'line',
+                    source: 'kargago-route',
+                    layout: {
+                        'line-join': 'round',
+                        'line-cap': 'round',
+                    },
+                    paint: {
+                        'line-color': '#FF6B00',
+                        'line-width': 5,
+                        'line-opacity': 0.92,
+                    },
+                });
+            }
+        });
+
+        if (onMapClick) {
+            map.on('click', (e: maplibregl.MapMouseEvent) => {
+                onMapClick(Number(e.lngLat.lat.toFixed(6)), Number(e.lngLat.lng.toFixed(6)));
+            });
+        }
+
+        const ro = new ResizeObserver(() => {
+            map.resize();
+        });
+        ro.observe(containerRef.current);
+
+        mapRef.current = map;
+
+        return () => {
+            ro.disconnect();
+            activeMarkersRef.current.forEach((mk) => mk.remove());
+            activeMarkersRef.current = [];
+            map.remove();
+            mapRef.current = null;
+            mapLoadedRef.current = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map) return;
+
+        activeMarkersRef.current.forEach((mk) => mk.remove());
+        activeMarkersRef.current = [];
+
+        const bounds = new maplibregl.LngLatBounds();
+        let validCount = 0;
+
+        markers.forEach((m) => {
+            if (!Number.isFinite(m.lat) || !Number.isFinite(m.lng)) return;
+
+            const el = createPinElement(m, showRadar);
+            const marker = new maplibregl.Marker({
+                element: el,
+                draggable: Boolean(m.draggable),
+                anchor: 'center',
+            })
+                .setLngLat([m.lng, m.lat])
+                .setPopup(new maplibregl.Popup({ offset: 18 }).setText(m.label))
+                .addTo(map);
+
+            if (m.draggable && m.onDragEnd) {
+                marker.on('dragend', () => {
+                    const lngLat = marker.getLngLat();
+                    m.onDragEnd?.(Number(lngLat.lat.toFixed(6)), Number(lngLat.lng.toFixed(6)));
+                });
+            }
+
+            activeMarkersRef.current.push(marker);
+            bounds.extend([m.lng, m.lat]);
+            validCount++;
+        });
+
+        const lineCoords =
+            routeCoordinates && routeCoordinates.length >= 2
+                ? routeCoordinates.map(([lat, lng]) => [lng, lat])
+                : markers
+                      .filter((m) => m.type === 'pickup' || m.type === 'stop' || m.type === 'dropoff' || m.type === 'driver')
+                      .map((m) => [m.lng, m.lat]);
+
+        const updateRouteLayer = () => {
+            const src = map.getSource('kargago-route') as maplibregl.GeoJSONSource | undefined;
+            if (src) {
+                src.setData({
+                    type: 'Feature',
+                    properties: {},
+                    geometry: {
+                        type: 'LineString',
+                        coordinates: lineCoords.length >= 2 ? lineCoords : [],
+                    },
+                });
+            }
+        };
+
+        if (mapLoadedRef.current) {
+            updateRouteLayer();
+        } else {
+            map.once('load', updateRouteLayer);
+        }
+
+        if (fitBounds && validCount >= 2) {
+            map.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 400 });
+        } else if (validCount === 1) {
+            const only = markers[0];
+            map.setCenter([only.lng, only.lat]);
+            map.setZoom(zoom);
+        }
+    }, [markers, routeCoordinates, fitBounds, showRadar, zoom]);
+
+    return (
+        <div className={`${heightClass} min-h-[280px] bg-[#EAECEF] relative overflow-hidden`}>
+            <div ref={containerRef} className="absolute inset-0 w-full h-full" />
+        </div>
+    );
+}

@@ -1,0 +1,50 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "build:vercel": "vite build --config vite.mobile.config.js",
+        "build:mobile": "vite build --config vite.mobile.config.js --mode mobile",
+        "cap:sync": "npm run build:mobile && npx cap sync android",
+        "dev": "vite",
+        "test": "vitest run"
+    },
+    "devDependencies": {
+        "@capacitor/cli": "^8.7.2",
+        "@laravel/echo-react": "^2.6.5",
+        "@tailwindcss/vite": "^4.0.0",
+        "@testing-library/jest-dom": "^8.0.0",
+        "@testing-library/react": "^16.3.3",
+        "@types/leaflet": "^1.9.23",
+        "@types/react": "^19.3.4",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.4.0",
+        "concurrently": "^10.0.3",
+        "jsdom": "^29.1.1",
+        "laravel-echo": "^2.6.5",
+        "laravel-vite-plugin": "^3.1",
+        "pusher-js": "^8.6.0",
+        "tailwindcss": "^4.0.0",
+        "typescript": "^7.1.2",
+        "vite": "^8.0.0",
+        "vitest": "^5.1.2"
+    },
+    "optionalDependencies": {
+        "@laravel/multiplex": "^0.4.1"
+    },
+    "dependencies": {
+        "@capacitor/android": "^9.2.1",
+        "@capacitor/core": "^9.2.1",
+        "@capacitor/splash-screen": "^9.0.3",
+        "@capacitor/status-bar": "^9.0.4",
+        "axios": "^1.23.0",
+        "leaflet": "^1.9.4",
+        "lucide-react": "^1.98.0",
+        "maplibre-gl": "^6.23.1",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "react-router-dom": "^7.18.8",
+        "zustand": "^5.1.1"
+    }
+}

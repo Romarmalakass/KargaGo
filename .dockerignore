@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+vendor
+dist
+android
+public/build
+public/storage
+*.apk
+storage/logs/*.log
+tests

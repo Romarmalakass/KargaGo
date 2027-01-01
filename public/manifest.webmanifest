@@ -1,0 +1,10 @@
+{
+  "name": "KargaGo",
+  "short_name": "KargaGo",
+  "description": "KargaGo Express Delivery & Logistics Platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FF6B00",
+  "theme_color": "#FF6B00",
+  "orientation": "portrait"
+}
