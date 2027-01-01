@@ -16,6 +16,9 @@
       "overlaysWebView": false,
       "style": "LIGHT",
       "backgroundColor": "#FF6B00"
+    },
+    "SystemBars": {
+      "insetsHandling": "disable"
     }
   }
 }

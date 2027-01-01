@@ -166,6 +166,7 @@ export interface Booking {
                 model: string;
                 color?: string;
                 plate_number: string;
+                photo_url?: string | null;
             } | null;
         };
     } | null;

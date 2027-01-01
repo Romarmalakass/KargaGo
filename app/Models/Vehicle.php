@@ -5,10 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 class Vehicle extends Model
 {
     use SoftDeletes;
+
+    protected $appends = ['photo_url'];
 
     protected $fillable = [
         'driver_profile_id',
@@ -19,6 +22,7 @@ class Vehicle extends Model
         'color',
         'plate_number',
         'registration_number',
+        'photo_path',
         'is_primary',
         'status',
     ];
@@ -28,6 +32,11 @@ class Vehicle extends Model
         return [
             'is_primary' => 'boolean',
         ];
+    }
+
+    public function getPhotoUrlAttribute(): ?string
+    {
+        return $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null;
     }
 
     public function driverProfile(): BelongsTo

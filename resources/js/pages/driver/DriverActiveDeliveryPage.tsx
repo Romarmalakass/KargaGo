@@ -1,11 +1,38 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Camera, CheckCircle2, MessageCircle, Navigation, Phone, ShieldCheck } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import {
+    Camera,
+    CheckCircle2,
+    ChevronLeft,
+    MapPin,
+    MessageSquare,
+    Navigation,
+    Phone,
+    Send,
+    ShieldCheck,
+} from 'lucide-react';
 import api from '@/lib/api';
 import { getEcho } from '@/lib/echo';
 import DriverShell from '@/components/DriverShell';
 import MapCanvas, { MapMarkerPoint } from '@/components/MapCanvas';
 import { Booking } from '@/types/logistics';
+
+const QUICK_REPLIES = [
+    'On the way na po',
+    'Nasa pickup na po',
+    'Nakuha ko na po package',
+    'Nasa drop-off na po',
+];
+
+const PROGRESS_STEPS = [
+    { key: 'ACCEPTED', label: 'Accepted' },
+    { key: 'ARRIVING_AT_PICKUP', label: 'To Pickup' },
+    { key: 'ARRIVED_AT_PICKUP', label: 'At Pickup' },
+    { key: 'PACKAGE_PICKED_UP', label: 'Picked Up' },
+    { key: 'IN_TRANSIT', label: 'In Transit' },
+    { key: 'ARRIVED_AT_DROPOFF', label: 'At Drop-off' },
+    { key: 'DELIVERED', label: 'Delivered' },
+];
 
 export default function DriverActiveDeliveryPage() {
     const { id } = useParams<{ id?: string }>();
@@ -30,8 +57,10 @@ export default function DriverActiveDeliveryPage() {
 
     // Chat state
     const [chatOpen, setChatOpen] = useState(false);
-    const [messages, setMessages] = useState<Array<{ id: number; sender_role: string; body: string }>>([]);
+    const [messages, setMessages] = useState<Array<{ id: number; sender_role: string; body: string; created_at?: string }>>([]);
     const [chatText, setChatText] = useState('');
+    const [sendingChat, setSendingChat] = useState(false);
+    const chatBottomRef = useRef<HTMLDivElement | null>(null);
 
     const loadBooking = async () => {
         try {
@@ -61,7 +90,7 @@ export default function DriverActiveDeliveryPage() {
             const res = await api.get(`/bookings/${bookingId}/messages`);
             setMessages(res.data.messages || []);
         } catch {
-            // available in Phase 8
+            // ignore
         }
     };
 
@@ -71,12 +100,28 @@ export default function DriverActiveDeliveryPage() {
 
     useEffect(() => {
         if (!booking) return;
+        loadMessages(booking.id);
+
+        // Fallback polling for incoming customer messages even if WebSocket is unavailable
+        const poll = setInterval(() => loadMessages(booking.id), 4000);
+
         const echo = getEcho();
-        if (!echo) return;
+        if (!echo) {
+            return () => clearInterval(poll);
+        }
         const ch = echo.private(`booking.${booking.id}`);
         ch.listen('.chat.message.sent', () => loadMessages(booking.id));
-        return () => echo.leave(`booking.${booking.id}`);
+        return () => {
+            clearInterval(poll);
+            echo.leave(`booking.${booking.id}`);
+        };
     }, [booking?.id]);
+
+    useEffect(() => {
+        if (chatOpen) {
+            chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }
+    }, [messages.length, chatOpen]);
 
     const transitionStatus = async (status: string, notes?: string) => {
         if (!booking) return;
@@ -168,10 +213,26 @@ export default function DriverActiveDeliveryPage() {
 
     const sendChat = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!booking || !chatText.trim()) return;
-        await api.post(`/bookings/${booking.id}/messages`, { body: chatText });
-        setChatText('');
-        loadMessages(booking.id);
+        if (!booking || !chatText.trim() || sendingChat) return;
+        setSendingChat(true);
+        try {
+            await api.post(`/bookings/${booking.id}/messages`, { body: chatText.trim() });
+            setChatText('');
+            await loadMessages(booking.id);
+        } finally {
+            setSendingChat(false);
+        }
+    };
+
+    const sendQuickReply = async (text: string) => {
+        if (!booking || sendingChat) return;
+        setSendingChat(true);
+        try {
+            await api.post(`/bookings/${booking.id}/messages`, { body: text });
+            await loadMessages(booking.id);
+        } finally {
+            setSendingChat(false);
+        }
     };
 
     if (loading) {
@@ -185,12 +246,114 @@ export default function DriverActiveDeliveryPage() {
     if (!booking) {
         return (
             <DriverShell>
-                <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-                    <Navigation className="w-12 h-12 text-[#FF6B00] mb-3" />
+                <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3">
+                    <Navigation className="w-12 h-12 text-[#FF6B00]" />
                     <div className="font-bold text-base">No Active Delivery</div>
-                    <p className="text-xs text-gray-500 mt-1">Accept a booking from the Order Marketplace to begin navigation.</p>
+                    <p className="text-xs text-gray-500 max-w-xs">Accept a booking from the Orders tab to begin navigation and chat with customers.</p>
+                    <Link to="/driver/marketplace" className="px-5 py-2.5 rounded-2xl bg-[#FF6B00] text-white text-xs font-bold">
+                        Browse Available Orders
+                    </Link>
                 </div>
             </DriverShell>
+        );
+    }
+
+    const customerMessages = messages.filter((m) => m.sender_role === 'customer');
+    const lastCustomerMessage = customerMessages[customerMessages.length - 1];
+    const goingToPickup = ['ACCEPTED', 'ARRIVING_AT_PICKUP', 'ARRIVED_AT_PICKUP'].includes(booking.status);
+    const activeTargetAddress = goingToPickup ? booking.pickup_address : booking.dropoff_address;
+    const activeTargetCoords = goingToPickup ? `${booking.pickup_lat},${booking.pickup_lng}` : `${booking.dropoff_lat},${booking.dropoff_lng}`;
+    const customerPhone = booking.customer?.phone || booking.pickup_contact_phone || booking.dropoff_contact_phone;
+    const currentStepIdx = PROGRESS_STEPS.findIndex((s) => s.key === booking.status);
+
+    // Full-screen clean Chat View (matching customer chat UI)
+    if (chatOpen) {
+        return (
+            <div className="min-h-screen bg-white flex flex-col max-w-2xl mx-auto">
+                <header className="px-4 py-3.5 bg-white border-b border-gray-100 flex items-center justify-between sticky top-0 z-20">
+                    <button type="button" onClick={() => setChatOpen(false)} className="p-1 text-[#292929]">
+                        <ChevronLeft className="w-6 h-6" />
+                    </button>
+                    <div className="text-center">
+                        <h1 className="font-display font-bold text-base text-[#292929]">
+                            {booking.customer?.name || booking.pickup_contact_name || 'Customer'}
+                        </h1>
+                        <div className="text-[11px] text-gray-400 font-medium">{booking.tracking_number}</div>
+                    </div>
+                    <button type="button" onClick={() => setChatOpen(false)} className="text-sm font-bold text-[#FF6B00]">
+                        Delivery
+                    </button>
+                </header>
+
+                <div className="flex-1 bg-white p-4 space-y-4 overflow-y-auto">
+                    {messages.length === 0 ? (
+                        <div className="text-center text-xs text-gray-400 py-12">
+                            Send a message or tap a quick reply below to update the customer.
+                        </div>
+                    ) : (
+                        messages.map((m) => {
+                            const isMine = m.sender_role === 'driver';
+                            return (
+                                <div key={m.id} className={`flex items-end gap-2 ${isMine ? 'justify-end' : 'justify-start'}`}>
+                                    {!isMine && (
+                                        <div className="w-9 h-9 rounded-full bg-[#292929] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                                            {(booking.customer?.name || 'C').charAt(0)}
+                                        </div>
+                                    )}
+                                    <div className="flex items-end gap-1.5 max-w-[75%]">
+                                        {isMine && <span className="text-[10px] text-gray-400 mb-1">Sent</span>}
+                                        <div
+                                            className={`px-3.5 py-2.5 rounded-xl text-sm leading-snug ${
+                                                isMine ? 'bg-[#6398DF] text-white' : 'bg-[#EFEFEF] text-[#292929]'
+                                            }`}
+                                        >
+                                            {m.body}
+                                        </div>
+                                    </div>
+                                    {isMine && (
+                                        <div className="w-9 h-9 rounded-full bg-[#FF6B00] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                                            You
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })
+                    )}
+                    <div ref={chatBottomRef} />
+                </div>
+
+                {/* One-tap quick replies for riders */}
+                <div className="px-3 py-2 bg-[#F7F7F7] border-t border-gray-100 flex gap-2 overflow-x-auto no-scrollbar">
+                    {QUICK_REPLIES.map((qr) => (
+                        <button
+                            key={qr}
+                            type="button"
+                            disabled={sendingChat}
+                            onClick={() => sendQuickReply(qr)}
+                            className="shrink-0 px-3 py-1.5 rounded-full bg-white border border-gray-200 text-xs font-semibold text-[#292929] hover:border-[#FF6B00] hover:text-[#FF6B00]"
+                        >
+                            {qr}
+                        </button>
+                    ))}
+                </div>
+
+                <form onSubmit={sendChat} className="p-3 bg-white border-t border-gray-200 flex items-center gap-2">
+                    <input
+                        type="text"
+                        value={chatText}
+                        onChange={(e) => setChatText(e.target.value)}
+                        placeholder="Type reply to customer..."
+                        className="flex-1 bg-[#F7F7F7] rounded-full px-4 py-2.5 text-sm focus:outline-none"
+                    />
+                    <button
+                        type="submit"
+                        disabled={!chatText.trim() || sendingChat}
+                        className="p-2.5 rounded-full bg-[#FF6B00] text-white disabled:opacity-40"
+                    >
+                        <Send className="w-4 h-4" />
+                    </button>
+                </form>
+            </div>
         );
     }
 
@@ -201,39 +364,80 @@ export default function DriverActiveDeliveryPage() {
 
     return (
         <DriverShell>
-            <header className="px-4 py-3 bg-[#292929] text-white flex items-center justify-between">
+            <header className="px-4 py-3 bg-[#292929] text-white flex items-center justify-between sticky top-0 z-20">
                 <div>
                     <div className="text-[11px] font-bold text-[#FF6B00]">{booking.tracking_number}</div>
                     <div className="font-bold text-sm">{booking.status.replaceAll('_', ' ')}</div>
                 </div>
-                <div className="flex items-center gap-2">
-                    <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${
-                            ['ACCEPTED', 'ARRIVING_AT_PICKUP', 'ARRIVED_AT_PICKUP'].includes(booking.status)
-                                ? `${booking.pickup_lat},${booking.pickup_lng}`
-                                : `${booking.dropoff_lat},${booking.dropoff_lng}`
-                        }`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-[#FF6B00] text-white text-xs font-bold flex items-center gap-1"
-                    >
-                        <Navigation className="w-3.5 h-3.5" /> Maps
-                    </a>
+                <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${activeTargetCoords}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3.5 py-2 rounded-xl bg-[#FF6B00] text-white text-xs font-bold flex items-center gap-1.5"
+                >
+                    <Navigation className="w-3.5 h-3.5" /> Navigate
+                </a>
+            </header>
+
+            {/* Step progress strip */}
+            <div className="bg-white px-4 py-2.5 border-b border-gray-100">
+                <div className="grid grid-cols-7 gap-1 mb-1">
+                    {PROGRESS_STEPS.map((st, idx) => (
+                        <div
+                            key={st.key}
+                            className={`h-1.5 rounded-full ${idx <= currentStepIdx ? 'bg-[#FF6B00]' : 'bg-gray-200'}`}
+                        />
+                    ))}
+                </div>
+                <div className="flex justify-between text-[10px] font-bold text-gray-500">
+                    <span>Step {Math.max(1, currentStepIdx + 1)} of {PROGRESS_STEPS.length}</span>
+                    <span className="text-[#FF6B00]">{PROGRESS_STEPS[currentStepIdx]?.label || booking.status}</span>
+                </div>
+            </div>
+
+            <div className="h-44 w-full">
+                <MapCanvas markers={markers} heightClass="h-full w-full" />
+            </div>
+
+            {/* Prominent Split Chat & Call Customer Action Bar */}
+            <div className="bg-white border-b border-gray-100">
+                <div className="grid grid-cols-2 divide-x divide-gray-100">
                     <button
                         type="button"
                         onClick={() => {
-                            setChatOpen(!chatOpen);
+                            setChatOpen(true);
                             loadMessages(booking.id);
                         }}
-                        className="p-2 rounded-xl bg-gray-700 text-white"
+                        className="py-3.5 px-4 flex items-center justify-center gap-2 text-sm font-bold text-[#FF6B00] hover:bg-[#FFF3EB]/60"
                     >
-                        <MessageCircle className="w-4 h-4" />
+                        <MessageSquare className="w-4 h-4" />
+                        <span>Chat Customer</span>
+                        {messages.length > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#FF6B00] text-white text-[10px] font-extrabold">
+                                {messages.length}
+                            </span>
+                        )}
                     </button>
+                    <a
+                        href={`tel:${customerPhone || ''}`}
+                        className="py-3.5 px-4 flex items-center justify-center gap-2 text-sm font-bold text-[#292929] hover:bg-gray-50"
+                    >
+                        <Phone className="w-4 h-4 text-emerald-600" />
+                        <span>Call Customer</span>
+                    </a>
                 </div>
-            </header>
-
-            <div className="h-52 w-full">
-                <MapCanvas markers={markers} heightClass="h-full w-full" />
+                {lastCustomerMessage && (
+                    <button
+                        type="button"
+                        onClick={() => setChatOpen(true)}
+                        className="w-full px-4 py-2 bg-[#FFF3EB] border-t border-[#FFD5B8] text-left text-xs flex items-center justify-between gap-2"
+                    >
+                        <span className="truncate text-[#292929]">
+                            <strong className="text-[#FF6B00]">Customer:</strong> {lastCustomerMessage.body}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#FF6B00] shrink-0">Reply &rarr;</span>
+                    </button>
+                )}
             </div>
 
             <div className="p-4 space-y-4">
@@ -243,49 +447,31 @@ export default function DriverActiveDeliveryPage() {
                     </div>
                 )}
 
-                {chatOpen && (
-                    <div className="p-3.5 rounded-2xl border border-gray-200 space-y-2">
-                        <div className="text-xs font-bold text-gray-500">Customer Chat</div>
-                        <div className="max-h-36 overflow-y-auto space-y-1.5 bg-[#F7F7F7] p-2.5 rounded-xl">
-                            {messages.map((m) => (
-                                <div
-                                    key={m.id}
-                                    className={`p-2 rounded-xl text-xs max-w-[80%] ${
-                                        m.sender_role === 'driver' ? 'ml-auto bg-[#FF6B00] text-white' : 'bg-white border'
-                                    }`}
-                                >
-                                    {m.body}
-                                </div>
-                            ))}
-                        </div>
-                        <form onSubmit={sendChat} className="flex gap-2">
-                            <input
-                                type="text"
-                                value={chatText}
-                                onChange={(e) => setChatText(e.target.value)}
-                                placeholder="Message customer..."
-                                className="flex-1 bg-[#F7F7F7] rounded-xl px-3 py-2 text-xs border"
-                            />
-                            <button type="submit" className="px-3 py-2 rounded-xl bg-[#FF6B00] text-white text-xs font-bold">
-                                Send
-                            </button>
-                        </form>
+                {/* Highlighted Current Destination Card */}
+                <div className="p-4 rounded-2xl bg-[#F7F7F7] border border-gray-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-extrabold uppercase text-[#FF6B00] flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5" />
+                            {goingToPickup ? 'Current Destination: Pickup' : 'Current Destination: Drop-off'}
+                        </span>
+                        <span className="text-xs font-extrabold text-[#292929]">₱{Number(booking.total_amount).toFixed(2)}</span>
                     </div>
-                )}
+                    <div className="text-sm font-bold text-[#292929] leading-snug">{activeTargetAddress}</div>
+                </div>
 
                 {/* Contacts */}
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 rounded-2xl bg-[#F7F7F7]">
+                    <div className="p-3 rounded-2xl bg-white border border-gray-200">
                         <div className="font-bold text-[#FF6B00]">SENDER</div>
-                        <div className="font-bold text-[#292929]">{booking.pickup_contact_name}</div>
-                        <a href={`tel:${booking.pickup_contact_phone}`} className="inline-flex items-center gap-1 text-gray-600 mt-1">
+                        <div className="font-bold text-[#292929] truncate">{booking.pickup_contact_name}</div>
+                        <a href={`tel:${booking.pickup_contact_phone}`} className="inline-flex items-center gap-1 text-gray-600 mt-1 font-semibold">
                             <Phone className="w-3 h-3" /> {booking.pickup_contact_phone}
                         </a>
                     </div>
-                    <div className="p-3 rounded-2xl bg-[#F7F7F7]">
+                    <div className="p-3 rounded-2xl bg-white border border-gray-200">
                         <div className="font-bold text-[#292929]">RECEIVER</div>
-                        <div className="font-bold text-[#292929]">{booking.dropoff_contact_name}</div>
-                        <a href={`tel:${booking.dropoff_contact_phone}`} className="inline-flex items-center gap-1 text-gray-600 mt-1">
+                        <div className="font-bold text-[#292929] truncate">{booking.dropoff_contact_name}</div>
+                        <a href={`tel:${booking.dropoff_contact_phone}`} className="inline-flex items-center gap-1 text-gray-600 mt-1 font-semibold">
                             <Phone className="w-3 h-3" /> {booking.dropoff_contact_phone}
                         </a>
                     </div>
@@ -293,13 +479,13 @@ export default function DriverActiveDeliveryPage() {
 
                 {/* Status Transition Controls */}
                 {booking.status === 'ACCEPTED' && (
-                    <button type="button" disabled={busy} onClick={() => transitionStatus('ARRIVING_AT_PICKUP')} className="w-full py-4 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm">
+                    <button type="button" disabled={busy} onClick={() => transitionStatus('ARRIVING_AT_PICKUP')} className="w-full py-4 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm shadow">
                         Start Driving to Pickup
                     </button>
                 )}
 
                 {booking.status === 'ARRIVING_AT_PICKUP' && (
-                    <button type="button" disabled={busy} onClick={() => transitionStatus('ARRIVED_AT_PICKUP')} className="w-full py-4 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm">
+                    <button type="button" disabled={busy} onClick={() => transitionStatus('ARRIVED_AT_PICKUP')} className="w-full py-4 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm shadow">
                         I Have Arrived at Pickup
                     </button>
                 )}
@@ -330,13 +516,13 @@ export default function DriverActiveDeliveryPage() {
                 )}
 
                 {booking.status === 'PACKAGE_PICKED_UP' && (
-                    <button type="button" disabled={busy} onClick={() => transitionStatus('IN_TRANSIT')} className="w-full py-4 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm">
+                    <button type="button" disabled={busy} onClick={() => transitionStatus('IN_TRANSIT')} className="w-full py-4 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm shadow">
                         Start Delivery Transit
                     </button>
                 )}
 
                 {booking.status === 'IN_TRANSIT' && (
-                    <button type="button" disabled={busy} onClick={() => transitionStatus('ARRIVED_AT_DROPOFF')} className="w-full py-4 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm">
+                    <button type="button" disabled={busy} onClick={() => transitionStatus('ARRIVED_AT_DROPOFF')} className="w-full py-4 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm shadow">
                         I Have Arrived at Drop-off
                     </button>
                 )}

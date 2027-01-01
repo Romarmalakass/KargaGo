@@ -121,6 +121,10 @@ class AuthController extends Controller
                 'license_expiry' => $validated['license_expiry'],
             ]);
 
+            $vehiclePhotoPath = $request->hasFile('vehicle_photo_front')
+                ? $request->file('vehicle_photo_front')->store("vehicles/{$profile->id}", 'public')
+                : null;
+
             Vehicle::query()->create([
                 'driver_profile_id' => $profile->id,
                 'vehicle_category_id' => $validated['vehicle_category_id'],
@@ -130,6 +134,7 @@ class AuthController extends Controller
                 'color' => $validated['color'] ?? null,
                 'plate_number' => strtoupper($validated['plate_number']),
                 'registration_number' => $validated['registration_number'] ?? null,
+                'photo_path' => $vehiclePhotoPath,
                 'is_primary' => true,
                 'status' => 'pending',
             ]);

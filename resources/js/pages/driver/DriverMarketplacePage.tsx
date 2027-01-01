@@ -184,6 +184,28 @@ export default function DriverMarketplacePage() {
                     </div>
                 )}
 
+                {!isOnline && verified && (
+                    <div className="p-3.5 rounded-2xl bg-[#FFF3EB] border border-[#FFD5B8] flex items-center justify-between gap-3">
+                        <div className="text-xs font-semibold text-[#292929]">
+                            You are currently <span className="font-bold text-[#FF6B00]">OFFLINE</span>. Go online to accept orders.
+                        </div>
+                        <button
+                            type="button"
+                            onClick={async () => {
+                                await api.post('/driver/availability', {
+                                    is_online: true,
+                                    latitude: 14.5566,
+                                    longitude: 121.0235,
+                                });
+                                load();
+                            }}
+                            className="shrink-0 px-3.5 py-2 rounded-xl bg-[#FF6B00] text-white text-xs font-bold"
+                        >
+                            Go Online
+                        </button>
+                    </div>
+                )}
+
                 {offers.length > 0 && (
                     <div className="space-y-3">
                         <div className="text-xs font-bold uppercase text-[#FF6B00]">Assigned Offers ({offers.length})</div>

@@ -15,7 +15,7 @@ interface DashboardData {
         is_available: boolean;
         current_lat?: number | null;
         current_lng?: number | null;
-        primary_vehicle?: { make: string; model: string; plate_number: string; category?: { name: string } };
+        primary_vehicle?: { make: string; model: string; plate_number: string; photo_url?: string | null; category?: { name: string } };
     };
     stats: {
         today_earnings: number;
@@ -126,13 +126,29 @@ export default function DriverDashboardPage() {
 
     return (
         <DriverShell>
-            <header className="px-4 py-4 bg-[#292929] text-white flex items-center justify-between">
-                <div>
-                    <div className="text-[11px] text-[#FF6B00] font-bold uppercase">
-                        {data.profile.primary_vehicle?.category?.name || 'Driver'} &bull; {data.profile.primary_vehicle?.plate_number}
+            <header className="px-4 py-4 bg-[#292929] text-white flex items-center justify-between gap-3">
+                <Link to="/driver/profile" className="flex items-center gap-3 min-w-0">
+                    <div className="relative flex items-center shrink-0">
+                        <div className="w-11 h-11 rounded-full bg-[#FF6B00] text-white font-bold flex items-center justify-center border-2 border-white overflow-hidden z-10">
+                            {user.avatar_url ? (
+                                <img src={user.avatar_url} alt={user.name} className="w-full h-full object-cover" />
+                            ) : (
+                                user.name.charAt(0)
+                            )}
+                        </div>
+                        {data.profile.primary_vehicle?.photo_url && (
+                            <div className="w-10 h-10 -ml-3 rounded-full bg-gray-700 border-2 border-white overflow-hidden">
+                                <img src={data.profile.primary_vehicle.photo_url} alt="Vehicle" className="w-full h-full object-cover" />
+                            </div>
+                        )}
                     </div>
-                    <h1 className="font-display font-bold text-lg">{user.name}</h1>
-                </div>
+                    <div className="min-w-0">
+                        <div className="text-[11px] text-[#FF6B00] font-bold uppercase truncate">
+                            {data.profile.primary_vehicle?.category?.name || 'Driver'} &bull; {data.profile.primary_vehicle?.plate_number}
+                        </div>
+                        <h1 className="font-display font-bold text-lg truncate">{user.name}</h1>
+                    </div>
+                </Link>
 
                 <button
                     type="button"
@@ -242,7 +258,7 @@ export default function DriverDashboardPage() {
                                 <div className="text-xs text-gray-600 truncate">Pickup: {b.pickup_address}</div>
                                 <div className="text-xs text-gray-600 truncate">Drop-off: {b.dropoff_address}</div>
                                 <div className="text-xs font-bold text-[#FF6B00] flex items-center gap-1 pt-1">
-                                    <Navigation className="w-3.5 h-3.5" /> Open Delivery Workflow &rarr;
+                                    <Navigation className="w-3.5 h-3.5" /> Open Delivery, Chat &amp; Call &rarr;
                                 </div>
                             </Link>
                         ))}

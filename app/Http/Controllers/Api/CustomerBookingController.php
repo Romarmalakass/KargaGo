@@ -565,7 +565,7 @@ class CustomerBookingController extends Controller
                 'vehicleCategory:id,name,slug,icon_key',
                 'driver:id,name,avatar_path',
                 'driver.driverProfile:id,user_id,current_lat,current_lng,last_location_at,rating',
-                'driver.driverProfile.primaryVehicle:id,driver_profile_id,make,model,color,plate_number',
+                'driver.driverProfile.primaryVehicle:id,driver_profile_id,make,model,color,plate_number,photo_path',
                 'stops:id,booking_id,sequence,type,address,latitude,longitude,status',
                 'statusHistories:id,booking_id,to_status,notes,created_at',
             ])

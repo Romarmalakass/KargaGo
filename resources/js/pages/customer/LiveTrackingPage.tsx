@@ -511,8 +511,16 @@ export default function LiveTrackingPage() {
                                             booking.driver.name.charAt(0)
                                         )}
                                     </div>
-                                    <div className="w-14 h-14 -ml-3 rounded-full bg-[#F7F7F7] border-2 border-white shadow flex items-center justify-center text-xl">
-                                        🛵
+                                    <div className="w-14 h-14 -ml-3 rounded-full bg-[#F7F7F7] border-2 border-white shadow flex items-center justify-center text-xl overflow-hidden">
+                                        {booking.driver.driver_profile?.primary_vehicle?.photo_url ? (
+                                            <img
+                                                src={booking.driver.driver_profile.primary_vehicle.photo_url}
+                                                alt="Driver vehicle"
+                                                className="w-full h-full object-cover"
+                                            />
+                                        ) : (
+                                            '🛵'
+                                        )}
                                     </div>
                                     <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 z-20 px-2 py-0.5 rounded-full bg-white shadow text-[11px] font-bold flex items-center gap-1">
                                         <Star className="w-3 h-3 fill-amber-400 text-amber-400" />

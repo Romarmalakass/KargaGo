@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -303,5 +304,29 @@ class DriverDashboardController extends Controller
             'message' => 'Withdrawal request submitted.',
             'payout' => $payout,
         ], 201);
+    }
+
+    public function uploadVehiclePhoto(Request $request): JsonResponse
+    {
+        $profile = $request->user()->driverProfile()->with('primaryVehicle.category')->first();
+        if (! $profile || ! $profile->primaryVehicle) {
+            return response()->json(['message' => 'Primary vehicle not found.'], 404);
+        }
+
+        $request->validate([
+            'photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        if ($profile->primaryVehicle->photo_path) {
+            Storage::disk('public')->delete($profile->primaryVehicle->photo_path);
+        }
+
+        $path = $request->file('photo')->store("vehicles/{$profile->id}", 'public');
+        $profile->primaryVehicle->update(['photo_path' => $path]);
+
+        return response()->json([
+            'message' => 'Vehicle photo updated.',
+            'vehicle' => $profile->primaryVehicle->fresh(['category']),
+        ]);
     }
 }

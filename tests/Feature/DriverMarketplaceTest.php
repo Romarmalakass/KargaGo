@@ -12,6 +12,8 @@ use App\Models\VehicleCategory;
 use Database\Seeders\SystemSettingSeeder;
 use Database\Seeders\VehicleCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DriverMarketplaceTest extends TestCase
@@ -133,5 +135,29 @@ class DriverMarketplaceTest extends TestCase
             ->assertCreated();
 
         $this->assertEquals(600.0, (float) $walletA->fresh()->balance);
+    }
+
+    public function test_driver_can_upload_profile_avatar_and_vehicle_photo(): void
+    {
+        Storage::fake('public');
+        [$driver] = $this->makeDriver('approved', true, 'KG-PHOTO');
+
+        $this->actingAs($driver, 'sanctum')
+            ->post('/api/auth/profile', [
+                'avatar' => UploadedFile::fake()->create('avatar.jpg', 64, 'image/jpeg'),
+            ])
+            ->assertOk()
+            ->assertJsonStructure(['user' => ['avatar_url']]);
+
+        $this->assertNotNull($driver->fresh()->avatar_path);
+
+        $this->actingAs($driver, 'sanctum')
+            ->post('/api/driver/vehicle-photo', [
+                'photo' => UploadedFile::fake()->create('motorcycle.jpg', 120, 'image/jpeg'),
+            ])
+            ->assertOk()
+            ->assertJsonStructure(['vehicle' => ['id', 'photo_url']]);
+
+        $this->assertNotNull($driver->fresh()->driverProfile->primaryVehicle->photo_path);
     }
 }
