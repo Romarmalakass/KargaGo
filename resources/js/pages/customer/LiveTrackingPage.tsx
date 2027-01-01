@@ -116,7 +116,8 @@ export default function LiveTrackingPage() {
 
     const handleShare = () => {
         if (!booking) return;
-        const shareUrl = `${window.location.origin}/track/${booking.share_token}?order=${encodeURIComponent(booking.tracking_number)}&lang=en_PH`;
+        const shareBase = (import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined) || window.location.origin;
+        const shareUrl = `${shareBase.replace(/\/+$/, '')}/track/${booking.share_token}?order=${encodeURIComponent(booking.tracking_number)}&lang=en_PH`;
         const shareText = `KargaGo is handling your order! Tracking link:\n${shareUrl}`;
         navigator.clipboard?.writeText(shareText);
         setCopiedBanner(true);

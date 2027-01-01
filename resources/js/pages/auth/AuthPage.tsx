@@ -449,7 +449,7 @@ export default function AuthPage() {
                             type="url"
                             value={serverUrl}
                             onChange={(e) => setServerUrl(e.target.value)}
-                            placeholder="http://192.168.1.91:8000"
+                            placeholder="https://kargago-api.onrender.com"
                             className="flex-1 bg-white rounded-xl px-3 py-1.5 text-xs border border-gray-200"
                         />
                         <button

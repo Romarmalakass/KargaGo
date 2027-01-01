@@ -8,6 +8,8 @@ services:
     envVars:
       - key: APP_NAME
         value: KargaGo
+      - key: APP_URL
+        value: https://kargago-api.onrender.com
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
