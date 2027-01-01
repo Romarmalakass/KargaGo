@@ -17,11 +17,9 @@ services:
       - key: APP_KEY
         generateValue: true
       - key: DB_CONNECTION
-        value: pgsql
-      - key: DB_URL
-        fromDatabase:
-          name: kargago-db
-          property: connectionString
+        value: sqlite
+      - key: DB_DATABASE
+        value: /tmp/kargago.sqlite
       - key: SESSION_DRIVER
         value: file
       - key: CACHE_STORE
@@ -32,10 +30,3 @@ services:
         value: log
       - key: FILESYSTEM_DISK
         value: local
-
-databases:
-  - name: kargago-db
-    plan: free
-    region: singapore
-    databaseName: kargago
-    user: kargago
