@@ -19,9 +19,13 @@ services:
       - key: APP_KEY
         generateValue: true
       - key: DB_CONNECTION
-        value: sqlite
-      - key: DB_DATABASE
-        value: /tmp/kargago.sqlite
+        value: pgsql
+      - key: DB_SCHEMA
+        value: kargago
+      - key: DB_SSLMODE
+        value: prefer
+      - key: DB_URL
+        sync: false
       - key: SESSION_DRIVER
         value: file
       - key: CACHE_STORE
