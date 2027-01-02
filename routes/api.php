@@ -117,6 +117,8 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
         Route::post('/payouts', [DriverDashboardController::class, 'requestPayout']);
         Route::get('/documents', [DriverDocumentController::class, 'index']);
         Route::post('/documents', [DriverDocumentController::class, 'store']);
+        Route::post('/vehicle', [DriverDashboardController::class, 'updateVehicle']);
+        Route::put('/vehicle', [DriverDashboardController::class, 'updateVehicle']);
         Route::post('/vehicle-photo', [DriverDashboardController::class, 'uploadVehiclePhoto']);
     });
 

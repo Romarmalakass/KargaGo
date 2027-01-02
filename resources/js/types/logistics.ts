@@ -162,6 +162,7 @@ export interface Booking {
             current_lng?: number | null;
             last_location_at?: string | null;
             primary_vehicle?: {
+                vehicle_category_id?: number;
                 make: string;
                 model: string;
                 color?: string;

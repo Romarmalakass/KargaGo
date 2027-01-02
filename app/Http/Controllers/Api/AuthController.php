@@ -75,24 +75,29 @@ class AuthController extends Controller
             'email' => ['nullable', 'required_without:username', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['required', 'string', 'max:24', 'unique:users,phone'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'license_number' => ['required', 'string', 'max:64'],
-            'license_expiry' => ['required', 'date', 'after:today'],
+            'license_number' => ['nullable', 'string', 'max:64'],
+            'license_expiry' => ['nullable', 'date'],
             'vehicle_category_id' => ['required', 'exists:vehicle_categories,id'],
-            'make' => ['required', 'string', 'max:64'],
-            'model' => ['required', 'string', 'max:64'],
+            'make' => ['nullable', 'string', 'max:64'],
+            'model' => ['nullable', 'string', 'max:64'],
             'year' => ['nullable', 'integer', 'min:1995', 'max:2030'],
             'color' => ['nullable', 'string', 'max:32'],
             'plate_number' => ['required', 'string', 'max:32', 'unique:vehicles,plate_number'],
             'registration_number' => ['nullable', 'string', 'max:64'],
             'avatar' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'valid_id' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
-            'drivers_license' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
-            'vehicle_registration' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            'valid_id' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            'drivers_license' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            'vehicle_registration' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            'vehicle_photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'vehicle_photo_front' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'vehicle_photo_side' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $user = DB::transaction(function () use ($request, $validated) {
+        $hasLegacyDocs = $request->hasFile('valid_id')
+            || $request->hasFile('drivers_license')
+            || $request->hasFile('vehicle_registration');
+
+        $user = DB::transaction(function () use ($request, $validated, $hasLegacyDocs) {
             $avatarPath = $request->hasFile('avatar')
                 ? $request->file('avatar')->store('avatars', 'public')
                 : null;
@@ -113,29 +118,31 @@ class AuthController extends Controller
 
             $profile = DriverProfile::query()->create([
                 'user_id' => $user->id,
-                'verification_status' => 'pending',
+                'verification_status' => $hasLegacyDocs ? 'pending' : 'approved',
                 'is_online' => false,
                 'is_available' => false,
-                'license_number' => $validated['license_number'],
-                'license_expiry' => $validated['license_expiry'],
+                'license_number' => $validated['license_number'] ?? null,
+                'license_expiry' => $validated['license_expiry'] ?? null,
+                'approved_at' => $hasLegacyDocs ? null : now(),
             ]);
 
-            $vehiclePhotoPath = $request->hasFile('vehicle_photo_front')
-                ? $request->file('vehicle_photo_front')->store("vehicles/{$profile->id}", 'public')
+            $vehicleFile = $request->file('vehicle_photo') ?? $request->file('vehicle_photo_front');
+            $vehiclePhotoPath = $vehicleFile
+                ? $vehicleFile->store("vehicles/{$profile->id}", 'public')
                 : null;
 
             Vehicle::query()->create([
                 'driver_profile_id' => $profile->id,
                 'vehicle_category_id' => $validated['vehicle_category_id'],
-                'make' => $validated['make'],
-                'model' => $validated['model'],
+                'make' => trim((string) ($validated['make'] ?? 'Motorcycle')) ?: 'Motorcycle',
+                'model' => trim((string) ($validated['model'] ?? 'Standard')) ?: 'Standard',
                 'year' => $validated['year'] ?? null,
                 'color' => $validated['color'] ?? null,
                 'plate_number' => strtoupper($validated['plate_number']),
                 'registration_number' => $validated['registration_number'] ?? null,
                 'photo_path' => $vehiclePhotoPath,
                 'is_primary' => true,
-                'status' => 'pending',
+                'status' => $hasLegacyDocs ? 'pending' : 'active',
             ]);
 
             DriverWallet::query()->create(['driver_profile_id' => $profile->id]);

@@ -113,4 +113,44 @@ class AuthAndProfileTest extends TestCase
 
         $this->assertSoftDeleted('saved_addresses', ['id' => $addressId]);
     }
+
+    public function test_driver_can_register_without_license_and_update_vehicle_plate(): void
+    {
+        Storage::fake('public');
+        $this->seed(VehicleCategorySeeder::class);
+
+        $categoryId = \App\Models\VehicleCategory::query()->firstOrFail()->id;
+
+        $res = $this->post('/api/auth/register-driver', [
+            'name' => 'Elmer Driver',
+            'username' => 'elmer_rider',
+            'phone' => '+639185559999',
+            'password' => 'DriverPass123!',
+            'password_confirmation' => 'DriverPass123!',
+            'vehicle_category_id' => $categoryId,
+            'make' => 'Honda',
+            'model' => 'Click 160',
+            'plate_number' => '226UUD',
+            'avatar' => UploadedFile::fake()->create('avatar.jpg', 64, 'image/jpeg'),
+            'vehicle_photo' => UploadedFile::fake()->create('motor.jpg', 64, 'image/jpeg'),
+        ]);
+
+        $res->assertCreated()
+            ->assertJsonPath('user.role', 'driver')
+            ->assertJsonPath('user.username', 'elmer_rider')
+            ->assertJsonPath('user.driver_profile.verification_status', 'approved')
+            ->assertJsonPath('user.driver_profile.primary_vehicle.plate_number', '226UUD');
+
+        $driver = User::query()->where('username', 'elmer_rider')->firstOrFail();
+
+        $this->actingAs($driver, 'sanctum')
+            ->postJson('/api/driver/vehicle', [
+                'vehicle_category_id' => $categoryId,
+                'make' => 'Yamaha',
+                'model' => 'Mio',
+                'plate_number' => '998XYZ',
+            ])
+            ->assertOk()
+            ->assertJsonPath('vehicle.plate_number', '998XYZ');
+    }
 }

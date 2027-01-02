@@ -107,17 +107,23 @@ export default function OtaUpdater() {
         if (!Capacitor.isNativePlatform()) return undefined;
         const timer = setTimeout(() => {
             checkForUpdate(true);
-        }, 500);
+        }, 150);
 
         const onVisible = () => {
             if (document.visibilityState === 'visible') {
                 checkForUpdate(false);
             }
         };
+        const onManualCheck = () => {
+            dismissedHashRef.current = '';
+            checkForUpdate(true);
+        };
         document.addEventListener('visibilitychange', onVisible);
+        window.addEventListener('kargago:check-ota', onManualCheck);
         return () => {
             clearTimeout(timer);
             document.removeEventListener('visibilitychange', onVisible);
+            window.removeEventListener('kargago:check-ota', onManualCheck);
         };
     }, [checkForUpdate]);
 

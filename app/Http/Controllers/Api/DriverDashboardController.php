@@ -329,4 +329,49 @@ class DriverDashboardController extends Controller
             'vehicle' => $profile->primaryVehicle->fresh(['category']),
         ]);
     }
+
+    public function updateVehicle(Request $request): JsonResponse
+    {
+        $profile = $request->user()->driverProfile()->with('primaryVehicle.category')->firstOrFail();
+        $vehicle = $profile->primaryVehicle;
+
+        $validated = $request->validate([
+            'vehicle_category_id' => ['nullable', 'exists:vehicle_categories,id'],
+            'make' => ['nullable', 'string', 'max:64'],
+            'model' => ['nullable', 'string', 'max:64'],
+            'color' => ['nullable', 'string', 'max:32'],
+            'plate_number' => [
+                'required',
+                'string',
+                'max:32',
+                Rule::unique('vehicles', 'plate_number')->ignore($vehicle?->id),
+            ],
+        ]);
+
+        if ($vehicle) {
+            $vehicle->update([
+                'vehicle_category_id' => $validated['vehicle_category_id'] ?? $vehicle->vehicle_category_id,
+                'make' => $validated['make'] ?? $vehicle->make,
+                'model' => $validated['model'] ?? $vehicle->model,
+                'color' => $validated['color'] ?? $vehicle->color,
+                'plate_number' => strtoupper(trim($validated['plate_number'])),
+            ]);
+        } else {
+            $vehicle = \App\Models\Vehicle::query()->create([
+                'driver_profile_id' => $profile->id,
+                'vehicle_category_id' => $validated['vehicle_category_id'] ?? 1,
+                'make' => $validated['make'] ?? 'Motorcycle',
+                'model' => $validated['model'] ?? 'Standard',
+                'color' => $validated['color'] ?? null,
+                'plate_number' => strtoupper(trim($validated['plate_number'])),
+                'is_primary' => true,
+                'status' => 'active',
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'Vehicle details updated.',
+            'vehicle' => $vehicle->fresh(['category']),
+        ]);
+    }
 }
