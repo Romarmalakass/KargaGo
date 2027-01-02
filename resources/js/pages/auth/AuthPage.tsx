@@ -1,29 +1,26 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, KeyRound, Mail, Server, ShieldCheck, Truck, UserCheck } from 'lucide-react';
+import { ArrowLeft, KeyRound, Server, ShieldCheck, Truck, User } from 'lucide-react';
 import api, { getApiOrigin } from '@/lib/api';
 import { resetEcho } from '@/lib/echo';
 import { useAuthStore } from '@/stores/authStore';
 
-type AuthMode = 'login' | 'register' | 'otp' | 'forgot' | 'reset';
+type AuthMode = 'login' | 'register';
 
 export default function AuthPage() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const initialMode = (searchParams.get('mode') as AuthMode) || 'login';
+    const initialMode = (searchParams.get('mode') as AuthMode) === 'register' ? 'register' : 'login';
     const redirectTo = searchParams.get('redirect') || '/';
 
     const { setAuth } = useAuthStore();
     const [mode, setMode] = useState<AuthMode>(initialMode);
-    const [identifier, setIdentifier] = useState('');
+    const [username, setUsername] = useState('');
     const [name, setName] = useState('');
-    const [email, setEmail] = useState('');
     const [phone, setPhone] = useState('');
     const [companyName, setCompanyName] = useState('');
     const [password, setPassword] = useState('');
     const [passwordConfirmation, setPasswordConfirmation] = useState('');
-    const [otp, setOtp] = useState('');
-    const [otpHint, setOtpHint] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [message, setMessage] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
@@ -45,7 +42,7 @@ export default function AuthPage() {
         setError(null);
         setSubmitting(true);
         try {
-            const res = await api.post('/auth/login', { identifier, password });
+            const res = await api.post('/auth/login', { identifier: username.trim(), password });
             setAuth(res.data.user, res.data.token);
             resetEcho();
             redirectByRole(res.data.user.role);
@@ -62,78 +59,19 @@ export default function AuthPage() {
         setSubmitting(true);
         try {
             const res = await api.post('/auth/register', {
-                name,
-                email,
-                phone,
-                company_name: companyName || undefined,
+                name: name.trim(),
+                username: username.trim().toLowerCase(),
+                phone: phone.trim() || undefined,
+                company_name: companyName.trim() || undefined,
                 password,
                 password_confirmation: passwordConfirmation,
             });
             setAuth(res.data.user, res.data.token);
             resetEcho();
-            setIdentifier(email);
-            if (res.data.otp_preview) {
-                setOtpHint(res.data.otp_preview);
-            }
-            setMessage('Account created! Enter the 6-digit OTP to verify your account.');
-            setMode('otp');
+            redirectByRole(res.data.user.role);
         } catch (err: any) {
             const errs = err.response?.data?.errors;
             setError(errs ? Object.values(errs).flat().join(' ') : err.response?.data?.message || 'Registration failed.');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleVerifyOtp = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setError(null);
-        setSubmitting(true);
-        try {
-            const res = await api.post('/auth/otp/verify', { identifier, otp });
-            if (res.data.user) {
-                useAuthStore.getState().setUser(res.data.user);
-            }
-            setMessage('Verified!');
-            navigate('/');
-        } catch (err: any) {
-            setError(err.response?.data?.message || 'Invalid OTP.');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleForgot = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setError(null);
-        setSubmitting(true);
-        try {
-            const res = await api.post('/auth/forgot-password', { identifier });
-            if (res.data.otp_preview) setOtpHint(res.data.otp_preview);
-            setMessage('Reset OTP sent. Enter it below with your new password.');
-            setMode('reset');
-        } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to send reset OTP.');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleResetPassword = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setError(null);
-        setSubmitting(true);
-        try {
-            await api.post('/auth/reset-password', {
-                identifier,
-                otp,
-                password,
-                password_confirmation: passwordConfirmation,
-            });
-            setMessage('Password updated! You can now sign in.');
-            setMode('login');
-        } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to reset password.');
         } finally {
             setSubmitting(false);
         }
@@ -185,24 +123,23 @@ export default function AuthPage() {
                 {message && (
                     <div className="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-700">
                         {message}
-                        {otpHint && (
-                            <span className="block mt-1 font-bold">Local Dev OTP: {otpHint}</span>
-                        )}
                     </div>
                 )}
 
                 {mode === 'login' && (
                     <form onSubmit={handleLogin} className="space-y-4">
                         <div>
-                            <label className="text-xs font-semibold text-gray-600 block mb-1">Email or Mobile Number</label>
+                            <label className="text-xs font-semibold text-gray-600 block mb-1">Username</label>
                             <div className="flex items-center gap-2 bg-[#F7F7F7] rounded-2xl px-3.5 py-3 border border-gray-200 focus-within:border-[#FF6B00] focus-within:bg-white">
-                                <Mail className="w-4 h-4 text-gray-400" />
+                                <User className="w-4 h-4 text-gray-400" />
                                 <input
                                     type="text"
                                     required
-                                    value={identifier}
-                                    onChange={(e) => setIdentifier(e.target.value)}
-                                    placeholder="customer@kargago.ph"
+                                    autoCapitalize="none"
+                                    autoCorrect="off"
+                                    value={username}
+                                    onChange={(e) => setUsername(e.target.value)}
+                                    placeholder="juan_delacruz"
                                     className="w-full bg-transparent text-sm focus:outline-none"
                                 />
                             </div>
@@ -221,16 +158,6 @@ export default function AuthPage() {
                                     className="w-full bg-transparent text-sm focus:outline-none"
                                 />
                             </div>
-                        </div>
-
-                        <div className="flex justify-end">
-                            <button
-                                type="button"
-                                onClick={() => { setMode('forgot'); setError(null); setMessage(null); }}
-                                className="text-xs font-semibold text-[#FF6B00] hover:underline"
-                            >
-                                Forgot Password?
-                            </button>
                         </div>
 
                         <button
@@ -258,21 +185,23 @@ export default function AuthPage() {
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label className="text-xs font-semibold text-gray-600 block mb-1">Email</label>
+                                <label className="text-xs font-semibold text-gray-600 block mb-1">Username</label>
                                 <input
-                                    type="email"
+                                    type="text"
                                     required
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="you@domain.ph"
+                                    minLength={3}
+                                    autoCapitalize="none"
+                                    autoCorrect="off"
+                                    value={username}
+                                    onChange={(e) => setUsername(e.target.value.replace(/\s+/g, ''))}
+                                    placeholder="juan_delacruz"
                                     className="w-full bg-[#F7F7F7] rounded-2xl px-3.5 py-3 text-sm border border-gray-200 focus:border-[#FF6B00] focus:bg-white focus:outline-none"
                                 />
                             </div>
                             <div>
-                                <label className="text-xs font-semibold text-gray-600 block mb-1">Mobile Number</label>
+                                <label className="text-xs font-semibold text-gray-600 block mb-1">Mobile Number (Optional)</label>
                                 <input
                                     type="tel"
-                                    required
                                     value={phone}
                                     onChange={(e) => setPhone(e.target.value)}
                                     placeholder="+639171234567"
@@ -319,108 +248,7 @@ export default function AuthPage() {
                             disabled={submitting}
                             className="w-full py-3.5 rounded-2xl bg-[#FF6B00] hover:bg-[#E85E00] text-white font-bold text-sm transition disabled:opacity-60"
                         >
-                            {submitting ? 'Creating Account...' : 'Register & Verify'}
-                        </button>
-                    </form>
-                )}
-
-                {mode === 'otp' && (
-                    <form onSubmit={handleVerifyOtp} className="space-y-4">
-                        <div className="text-center">
-                            <UserCheck className="w-10 h-10 text-[#FF6B00] mx-auto mb-2" />
-                            <h2 className="font-bold text-lg">Verify Your Account</h2>
-                            <p className="text-xs text-gray-500">Enter the 6-digit code sent to {identifier}</p>
-                        </div>
-                        <input
-                            type="text"
-                            maxLength={6}
-                            required
-                            value={otp}
-                            onChange={(e) => setOtp(e.target.value)}
-                            placeholder="000000"
-                            className="w-full text-center tracking-[0.5em] text-2xl font-bold bg-[#F7F7F7] rounded-2xl py-3.5 border border-gray-200 focus:border-[#FF6B00] focus:outline-none"
-                        />
-                        <button
-                            type="submit"
-                            disabled={submitting}
-                            className="w-full py-3.5 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm"
-                        >
-                            {submitting ? 'Verifying...' : 'Verify OTP'}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => navigate('/')}
-                            className="w-full text-xs text-gray-500 hover:text-[#292929]"
-                        >
-                            Skip for now
-                        </button>
-                    </form>
-                )}
-
-                {mode === 'forgot' && (
-                    <form onSubmit={handleForgot} className="space-y-4">
-                        <h2 className="font-bold text-lg">Reset Password</h2>
-                        <input
-                            type="text"
-                            required
-                            value={identifier}
-                            onChange={(e) => setIdentifier(e.target.value)}
-                            placeholder="Enter email or phone"
-                            className="w-full bg-[#F7F7F7] rounded-2xl px-3.5 py-3 text-sm border border-gray-200"
-                        />
-                        <button
-                            type="submit"
-                            disabled={submitting}
-                            className="w-full py-3.5 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm"
-                        >
-                            Send Reset OTP
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setMode('login')}
-                            className="w-full text-xs text-gray-500"
-                        >
-                            Back to Sign In
-                        </button>
-                    </form>
-                )}
-
-                {mode === 'reset' && (
-                    <form onSubmit={handleResetPassword} className="space-y-3.5">
-                        <h2 className="font-bold text-lg">Set New Password</h2>
-                        <input
-                            type="text"
-                            required
-                            maxLength={6}
-                            value={otp}
-                            onChange={(e) => setOtp(e.target.value)}
-                            placeholder="6-digit OTP"
-                            className="w-full bg-[#F7F7F7] rounded-2xl px-3.5 py-3 text-sm border border-gray-200"
-                        />
-                        <input
-                            type="password"
-                            required
-                            minLength={8}
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="New Password"
-                            className="w-full bg-[#F7F7F7] rounded-2xl px-3.5 py-3 text-sm border border-gray-200"
-                        />
-                        <input
-                            type="password"
-                            required
-                            minLength={8}
-                            value={passwordConfirmation}
-                            onChange={(e) => setPasswordConfirmation(e.target.value)}
-                            placeholder="Confirm Password"
-                            className="w-full bg-[#F7F7F7] rounded-2xl px-3.5 py-3 text-sm border border-gray-200"
-                        />
-                        <button
-                            type="submit"
-                            disabled={submitting}
-                            className="w-full py-3.5 rounded-2xl bg-[#FF6B00] text-white font-bold text-sm"
-                        >
-                            Update Password
+                            {submitting ? 'Creating Account...' : 'Create Account'}
                         </button>
                     </form>
                 )}

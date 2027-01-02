@@ -60,7 +60,8 @@ describe('KargaGo Frontend Applications', () => {
 
         fireEvent.click(screen.getByText('Create Account'));
         expect(screen.getByPlaceholderText('Juan Dela Cruz')).toBeInTheDocument();
-        expect(screen.getByText('Register & Verify')).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('juan_delacruz')).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'Create Account' })).toHaveLength(2);
     });
 
     it('gates AdminOverviewPage when user is not an admin', () => {

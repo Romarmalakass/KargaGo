@@ -24,31 +24,31 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['required', 'string', 'max:24', 'unique:users,phone'],
+            'username' => ['nullable', 'required_without:email', 'string', 'min:3', 'max:64', 'regex:/^[a-zA-Z0-9._-]+$/', 'unique:users,username'],
+            'email' => ['nullable', 'required_without:username', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:24', 'unique:users,phone'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'company_name' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $otp = $this->generateOtpCode();
-
-        $user = DB::transaction(function () use ($validated, $otp) {
+        $user = DB::transaction(function () use ($validated) {
             $user = User::query()->create([
                 'name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'],
+                'username' => ! empty($validated['username']) ? strtolower($validated['username']) : null,
+                'email' => ! empty($validated['email']) ? strtolower($validated['email']) : null,
+                'phone' => $validated['phone'] ?? null,
                 'role' => 'customer',
                 'status' => 'active',
                 'password' => $validated['password'],
-                'otp_code' => Hash::make($otp),
-                'otp_expires_at' => now()->addMinutes(10),
+                'phone_verified_at' => now(),
+                'email_verified_at' => now(),
                 'last_login_at' => now(),
             ]);
 
             CustomerProfile::query()->create([
                 'user_id' => $user->id,
                 'default_contact_name' => $validated['name'],
-                'default_contact_phone' => $validated['phone'],
+                'default_contact_phone' => $validated['phone'] ?? null,
                 'company_name' => $validated['company_name'] ?? null,
                 'preferred_payment_method' => 'cash',
             ]);
@@ -61,10 +61,9 @@ class AuthController extends Controller
         $token = $user->createToken('customer-spa')->plainTextToken;
 
         return response()->json([
-            'message' => 'Customer registered successfully. Please verify your OTP.',
+            'message' => 'Customer registered successfully.',
             'user' => $this->serializeUser($user),
             'token' => $token,
-            'otp_preview' => app()->environment(['local', 'testing']) ? $otp : null,
         ], 201);
     }
 
@@ -72,7 +71,8 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'username' => ['nullable', 'required_without:email', 'string', 'min:3', 'max:64', 'regex:/^[a-zA-Z0-9._-]+$/', 'unique:users,username'],
+            'email' => ['nullable', 'required_without:username', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['required', 'string', 'max:24', 'unique:users,phone'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'license_number' => ['required', 'string', 'max:64'],
@@ -92,23 +92,22 @@ class AuthController extends Controller
             'vehicle_photo_side' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $otp = $this->generateOtpCode();
-
-        $user = DB::transaction(function () use ($request, $validated, $otp) {
+        $user = DB::transaction(function () use ($request, $validated) {
             $avatarPath = $request->hasFile('avatar')
                 ? $request->file('avatar')->store('avatars', 'public')
                 : null;
 
             $user = User::query()->create([
                 'name' => $validated['name'],
-                'email' => $validated['email'],
+                'username' => ! empty($validated['username']) ? strtolower($validated['username']) : null,
+                'email' => ! empty($validated['email']) ? strtolower($validated['email']) : null,
                 'phone' => $validated['phone'],
                 'role' => 'driver',
                 'status' => 'active',
                 'avatar_path' => $avatarPath,
                 'password' => $validated['password'],
-                'otp_code' => Hash::make($otp),
-                'otp_expires_at' => now()->addMinutes(10),
+                'phone_verified_at' => now(),
+                'email_verified_at' => now(),
                 'last_login_at' => now(),
             ]);
 
@@ -175,21 +174,25 @@ class AuthController extends Controller
             'message' => 'Driver application submitted and awaiting admin verification.',
             'user' => $this->serializeUser($user),
             'token' => $token,
-            'otp_preview' => app()->environment(['local', 'testing']) ? $otp : null,
         ], 201);
     }
 
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'identifier' => ['required', 'string'],
+            'identifier' => ['nullable', 'required_without:username', 'string'],
+            'username' => ['nullable', 'required_without:identifier', 'string'],
             'password' => ['required', 'string'],
             'role' => ['nullable', Rule::in(['customer', 'driver', 'admin'])],
         ]);
 
+        $loginKey = trim((string) ($validated['identifier'] ?? $validated['username'] ?? ''));
+        $normalized = strtolower($loginKey);
+
         $user = User::query()
-            ->where('email', $validated['identifier'])
-            ->orWhere('phone', $validated['identifier'])
+            ->where('username', $normalized)
+            ->orWhere('email', $normalized)
+            ->orWhere('phone', $loginKey)
             ->first();
 
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
@@ -410,6 +413,7 @@ class AuthController extends Controller
         return [
             'id' => $user->id,
             'name' => $user->name,
+            'username' => $user->username,
             'email' => $user->email,
             'phone' => $user->phone,
             'role' => $user->role,

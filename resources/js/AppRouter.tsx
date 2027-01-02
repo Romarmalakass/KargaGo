@@ -25,13 +25,31 @@ import AdminAnalyticsPage from '@/pages/admin/AdminAnalyticsPage';
 import OtaUpdater from '@/components/OtaUpdater';
 
 export default function AppRouter() {
-    const { token, setUser, logout } = useAuthStore();
+    const { token, setUser } = useAuthStore();
 
     useEffect(() => {
         if (!token) return;
-        api.get('/auth/me')
-            .then((res) => setUser(res.data.user))
-            .catch(() => logout());
+        const refreshMe = () => {
+            api.get('/auth/me')
+                .then((res) => {
+                    if (res.data?.user) {
+                        setUser(res.data.user);
+                    }
+                })
+                .catch(() => {
+                    // Never auto-logout on temporary network issues or server restarts;
+                    // user stays signed in until they explicitly click Logout.
+                });
+        };
+        refreshMe();
+
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') {
+                refreshMe();
+            }
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => document.removeEventListener('visibilitychange', onVisible);
     }, [token]);
 
     return (

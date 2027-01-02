@@ -56,7 +56,11 @@ export default function CustomerDrawer({ open, onClose }: CustomerDrawerProps) {
                                 <div className="font-bold text-base text-[#292929] truncate">
                                     {user ? user.name : 'Sign In / Register'}
                                 </div>
-                                {user && <div className="text-[11px] text-gray-400 truncate">{user.phone || user.email}</div>}
+                                {user && (
+                                    <div className="text-[11px] text-gray-400 truncate">
+                                        {user.username ? `@${user.username}` : (user.phone || user.email)}
+                                    </div>
+                                )}
                             </div>
                             <ChevronRight className="w-5 h-5 text-gray-400" />
                         </Link>

@@ -37,15 +37,7 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
     (response) => response,
-    (error) => {
-        if (error.response?.status === 401) {
-            const currentToken = localStorage.getItem('kargago_token');
-            if (currentToken) {
-                localStorage.removeItem('kargago_token');
-            }
-        }
-        return Promise.reject(error);
-    }
+    (error) => Promise.reject(error)
 );
 
 export default api;

@@ -12,7 +12,7 @@ export default function DriverRegisterPage() {
     const [categories, setCategories] = useState<VehicleCategory[]>([]);
 
     const [name, setName] = useState('');
-    const [email, setEmail] = useState('');
+    const [username, setUsername] = useState('');
     const [phone, setPhone] = useState('');
     const [password, setPassword] = useState('');
     const [passwordConfirmation, setPasswordConfirmation] = useState('');
@@ -53,9 +53,9 @@ export default function DriverRegisterPage() {
         setSubmitting(true);
         try {
             const form = new FormData();
-            form.append('name', name);
-            form.append('email', email);
-            form.append('phone', phone);
+            form.append('name', name.trim());
+            form.append('username', username.trim().toLowerCase());
+            form.append('phone', phone.trim());
             form.append('password', password);
             form.append('password_confirmation', passwordConfirmation);
             form.append('license_number', licenseNumber);
@@ -112,7 +112,7 @@ export default function DriverRegisterPage() {
                     <div className="text-xs font-bold uppercase text-[#FF6B00]">1. Personal &amp; Account Info</div>
                     <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name" className="w-full bg-[#F7F7F7] rounded-2xl px-3.5 py-3 text-sm border border-gray-200" />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email Address" className="bg-[#F7F7F7] rounded-2xl px-3.5 py-3 text-sm border border-gray-200" />
+                        <input type="text" required minLength={3} autoCapitalize="none" autoCorrect="off" value={username} onChange={(e) => setUsername(e.target.value.replace(/\s+/g, ''))} placeholder="Username (e.g. rider_juan)" className="bg-[#F7F7F7] rounded-2xl px-3.5 py-3 text-sm border border-gray-200" />
                         <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Mobile (+639...)" className="bg-[#F7F7F7] rounded-2xl px-3.5 py-3 text-sm border border-gray-200" />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

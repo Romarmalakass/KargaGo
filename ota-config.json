@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "notes": "Share link preview card support and instant in-app OTA updates for KargaGo.",
+  "version": "1.2.0",
+  "notes": "Username registration & login (no email or OTP required) and persistent session so you stay logged in.",
   "required": false,
   "minNativeVersionCode": 1
 }

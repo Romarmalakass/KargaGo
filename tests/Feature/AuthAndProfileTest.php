@@ -16,37 +16,30 @@ class AuthAndProfileTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_customer_can_register_verify_otp_and_login(): void
+    public function test_customer_can_register_with_username_and_login_without_otp(): void
     {
         $register = $this->postJson('/api/auth/register', [
             'name' => 'Elena Santos',
-            'email' => 'elena@example.com',
-            'phone' => '+639175550101',
+            'username' => 'elena_santos',
             'password' => 'SecretPass123!',
             'password_confirmation' => 'SecretPass123!',
         ]);
 
         $register->assertCreated()
             ->assertJsonPath('user.role', 'customer')
-            ->assertJsonStructure(['token', 'otp_preview', 'user' => ['id', 'customer_profile']]);
+            ->assertJsonPath('user.username', 'elena_santos')
+            ->assertJsonStructure(['token', 'user' => ['id', 'username', 'customer_profile']]);
 
-        $otp = $register->json('otp_preview');
-        $this->assertNotEmpty($otp);
-
-        $this->postJson('/api/auth/otp/verify', [
-            'identifier' => 'elena@example.com',
-            'otp' => $otp,
-        ])->assertOk();
-
-        $user = User::query()->where('email', 'elena@example.com')->firstOrFail();
+        $user = User::query()->where('username', 'elena_santos')->firstOrFail();
+        $this->assertNull($user->email);
         $this->assertNotNull($user->phone_verified_at);
 
         $login = $this->postJson('/api/auth/login', [
-            'identifier' => '+639175550101',
+            'identifier' => 'elena_santos',
             'password' => 'SecretPass123!',
         ]);
 
-        $login->assertOk()->assertJsonStructure(['token', 'user']);
+        $login->assertOk()->assertJsonPath('user.username', 'elena_santos')->assertJsonStructure(['token', 'user']);
     }
 
     public function test_driver_registration_uploads_private_documents_and_enforces_access(): void
