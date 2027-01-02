@@ -12,6 +12,7 @@ use App\Models\Notification;
 use App\Models\SystemSetting;
 use App\Models\WalletTransaction;
 use App\Services\AuditLogService;
+use App\Services\MediaStorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -317,11 +318,9 @@ class DriverDashboardController extends Controller
             'photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        if ($profile->primaryVehicle->photo_path) {
-            Storage::disk('public')->delete($profile->primaryVehicle->photo_path);
-        }
+        MediaStorageService::deletePublic($profile->primaryVehicle->photo_path);
 
-        $path = $request->file('photo')->store("vehicles/{$profile->id}", 'public');
+        $path = MediaStorageService::storePublic($request->file('photo'), "vehicles/{$profile->id}");
         $profile->primaryVehicle->update(['photo_path' => $path]);
 
         return response()->json([

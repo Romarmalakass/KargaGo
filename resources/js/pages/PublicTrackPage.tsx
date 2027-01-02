@@ -13,7 +13,7 @@ import {
     Star,
 } from 'lucide-react';
 import api from '@/lib/api';
-import { fetchDrivingRoute } from '@/lib/route';
+import { computeBearingDeg, fetchDrivingRoute } from '@/lib/route';
 import MapCanvas, { MapMarkerPoint } from '@/components/MapCanvas';
 
 interface PublicTrackingData {
@@ -276,6 +276,7 @@ export default function PublicTrackPage() {
                             lng: originLng,
                             label: tracking.driver.name,
                             type: 'driver' as const,
+                            bearing: computeBearingDeg(originLat, originLng, targetLat, targetLng),
                         },
                     ]
                   : [

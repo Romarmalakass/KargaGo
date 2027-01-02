@@ -588,7 +588,7 @@ class CustomerBookingController extends Controller
                 'driver' => $booking->driver ? [
                     'name' => $booking->driver->name,
                     'phone' => $booking->driver->phone,
-                    'avatar_url' => $booking->driver->avatar_path ? Storage::disk('public')->url($booking->driver->avatar_path) : null,
+                    'avatar_url' => \App\Services\MediaStorageService::url($booking->driver->avatar_path),
                     'rating' => $booking->driver->driverProfile?->rating,
                     'current_lat' => $booking->driver->driverProfile?->current_lat ? (float) $booking->driver->driverProfile->current_lat : null,
                     'current_lng' => $booking->driver->driverProfile?->current_lng ? (float) $booking->driver->driverProfile->current_lng : null,
@@ -621,9 +621,7 @@ class CustomerBookingController extends Controller
                 : null;
         }
         if ($booking->driver) {
-            $data['driver']['avatar_url'] = $booking->driver->avatar_path
-                ? Storage::disk('public')->url($booking->driver->avatar_path)
-                : null;
+            $data['driver']['avatar_url'] = \App\Services\MediaStorageService::url($booking->driver->avatar_path);
         }
 
         return $data;

@@ -1,6 +1,6 @@
 {
-  "version": "1.3.3",
-  "notes": "Fixed orange route line rendering on maps and added Chat & Call buttons (using driver's saved mobile number) to the shared tracking link.",
+  "version": "1.3.4",
+  "notes": "Persistent profile & motor photos in PostgreSQL, sleek top-down orange motorcycle map icon, and reliable orange route line rendering.",
   "required": false,
   "minNativeVersionCode": 1
 }

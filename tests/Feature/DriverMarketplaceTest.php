@@ -151,13 +151,18 @@ class DriverMarketplaceTest extends TestCase
 
         $this->assertNotNull($driver->fresh()->avatar_path);
 
-        $this->actingAs($driver, 'sanctum')
+        $vehicleRes = $this->actingAs($driver, 'sanctum')
             ->post('/api/driver/vehicle-photo', [
                 'photo' => UploadedFile::fake()->create('motorcycle.jpg', 120, 'image/jpeg'),
             ])
             ->assertOk()
             ->assertJsonStructure(['vehicle' => ['id', 'photo_url']]);
 
-        $this->assertNotNull($driver->fresh()->driverProfile->primaryVehicle->photo_path);
+        $photoPath = $driver->fresh()->driverProfile->primaryVehicle->photo_path;
+        $this->assertNotNull($photoPath);
+
+        // Even if container filesystem is cleared, PostgreSQL/DB media_assets serves the image
+        Storage::fake('public');
+        $this->get('/api/media/'.$photoPath)->assertOk();
     }
 }

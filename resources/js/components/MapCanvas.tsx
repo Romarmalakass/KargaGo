@@ -10,6 +10,7 @@ export interface MapMarkerPoint {
     draggable?: boolean;
     onDragEnd?: (lat: number, lng: number) => void;
     etaText?: string;
+    bearing?: number;
 }
 
 interface MapCanvasProps {
@@ -47,9 +48,8 @@ const MAPLIBRE_STYLE: maplibregl.StyleSpecification = {
         'kargago-route': {
             type: 'geojson',
             data: {
-                type: 'Feature',
-                properties: {},
-                geometry: { type: 'LineString', coordinates: [] },
+                type: 'FeatureCollection',
+                features: [],
             },
         },
     },
@@ -213,17 +213,24 @@ function createPinElement(m: MapMarkerPoint, showRadar: boolean): HTMLElement {
         pin.innerText = m.label || 'S';
     } else if (m.type === 'driver') {
         pin.style.width = '36px';
-        pin.style.height = '36px';
-        pin.style.borderRadius = '9999px';
-        pin.style.background = '#FF6B00';
-        pin.style.border = '3px solid #FFFFFF';
-        pin.style.color = '#FFFFFF';
-        pin.style.fontSize = '16px';
+        pin.style.height = '44px';
         pin.style.display = 'flex';
         pin.style.alignItems = 'center';
         pin.style.justifyContent = 'center';
-        pin.style.boxShadow = '0 6px 16px rgba(255,107,0,0.45)';
-        pin.innerText = '🛵';
+        pin.style.filter = 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))';
+        if (typeof m.bearing === 'number') {
+            pin.style.transform = `rotate(${m.bearing}deg)`;
+        }
+        pin.innerHTML = `<svg width="32" height="40" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="13" y="2" width="6" height="9" rx="3" fill="#292929"/>
+            <rect x="6" y="9" width="20" height="4" rx="2" fill="#292929"/>
+            <rect x="10" y="10" width="12" height="16" rx="5" fill="#FF6B00" stroke="#FFFFFF" stroke-width="1.5"/>
+            <circle cx="16" cy="17" r="4.2" fill="#FFFFFF"/>
+            <circle cx="16" cy="17" r="2.8" fill="#292929"/>
+            <rect x="8.5" y="24" width="15" height="11" rx="2.5" fill="#FF6B00" stroke="#FFFFFF" stroke-width="1.5"/>
+            <rect x="11" y="27" width="10" height="5" rx="1" fill="#E85E00"/>
+            <rect x="13.5" y="34" width="5" height="4.5" rx="2" fill="#292929"/>
+        </svg>`;
     } else {
         pin.style.width = '18px';
         pin.style.height = '18px';
@@ -272,12 +279,20 @@ export default function MapCanvas({
             const src = map.getSource('kargago-route') as maplibregl.GeoJSONSource | undefined;
             if (src) {
                 src.setData({
-                    type: 'Feature',
-                    properties: {},
-                    geometry: {
-                        type: 'LineString',
-                        coordinates: latestLineCoordsRef.current.length >= 2 ? latestLineCoordsRef.current : [],
-                    },
+                    type: 'FeatureCollection',
+                    features:
+                        latestLineCoordsRef.current.length >= 2
+                            ? [
+                                  {
+                                      type: 'Feature',
+                                      properties: {},
+                                      geometry: {
+                                          type: 'LineString',
+                                          coordinates: latestLineCoordsRef.current,
+                                      },
+                                  },
+                              ]
+                            : [],
                 });
             }
         };
@@ -367,12 +382,20 @@ export default function MapCanvas({
             const src = map.getSource('kargago-route') as maplibregl.GeoJSONSource | undefined;
             if (src) {
                 src.setData({
-                    type: 'Feature',
-                    properties: {},
-                    geometry: {
-                        type: 'LineString',
-                        coordinates: lineCoords.length >= 2 ? lineCoords : [],
-                    },
+                    type: 'FeatureCollection',
+                    features:
+                        lineCoords.length >= 2
+                            ? [
+                                  {
+                                      type: 'Feature',
+                                      properties: {},
+                                      geometry: {
+                                          type: 'LineString',
+                                          coordinates: lineCoords,
+                                      },
+                                  },
+                              ]
+                            : [],
                 });
             }
         };

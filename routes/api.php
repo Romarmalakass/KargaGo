@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\DriverDashboardController;
 use App\Http\Controllers\Api\DriverDeliveryWorkflowController;
 use App\Http\Controllers\Api\DriverDocumentController;
 use App\Http\Controllers\Api\DriverOrderController;
+use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\PaymentVerificationController;
 use App\Http\Controllers\Api\SavedAddressController;
 use App\Http\Controllers\Api\VehicleAndPricingController;
@@ -51,6 +52,7 @@ Route::post('/coupons/validate', [VehicleAndPricingController::class, 'validateC
 Route::get('/track/{shareToken}', [CustomerBookingController::class, 'publicTrack']);
 Route::get('/track/{shareToken}/messages', [ChatController::class, 'publicIndex']);
 Route::post('/track/{shareToken}/messages', [ChatController::class, 'publicStore'])->middleware('throttle:60,1');
+Route::get('/media/{path}', [MediaController::class, 'show'])->where('path', '.*');
 
 Route::prefix('auth')->group(function () {
     Route::middleware('throttle:auth')->group(function () {

@@ -204,9 +204,23 @@ export default function DriverProfilePage() {
                             </span>
                         </div>
                         <div className="text-[11px] text-[#FF6B00] font-semibold">
-                            {uploadingAvatar ? 'Uploading profile picture...' : 'Tap circle to upload profile picture'}
+                            {uploadingAvatar ? 'Uploading profile picture...' : 'Tap photo below or circle to add/update'}
                         </div>
                     </div>
+                </div>
+
+                {/* Quick Add / Restore Profile & Motor Photos */}
+                <div className="grid grid-cols-2 gap-3">
+                    <label className="py-3 px-3 rounded-2xl bg-[#FFF3EB] border border-[#FFD5B8] text-[#FF6B00] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                        <Camera className="w-4 h-4 shrink-0" />
+                        <span>{uploadingAvatar ? 'Uploading...' : user?.avatar_url ? 'Change Profile Photo' : 'Add Profile Picture'}</span>
+                        <input type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} disabled={uploadingAvatar} />
+                    </label>
+                    <label className="py-3 px-3 rounded-2xl bg-[#FFF3EB] border border-[#FFD5B8] text-[#FF6B00] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                        <Camera className="w-4 h-4 shrink-0" />
+                        <span>{uploadingVehicle ? 'Uploading...' : vehicle?.photo_url ? 'Change Motor Photo' : 'Add Motor Picture'}</span>
+                        <input type="file" accept="image/*" className="hidden" onChange={handleVehiclePhotoChange} disabled={uploadingVehicle} />
+                    </label>
                 </div>
 
                 {/* Motorcycle / Vehicle Photo Card */}

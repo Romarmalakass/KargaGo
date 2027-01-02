@@ -10,6 +10,7 @@ use App\Models\DriverWallet;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\AuditLogService;
+use App\Services\MediaStorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -99,7 +100,7 @@ class AuthController extends Controller
 
         $user = DB::transaction(function () use ($request, $validated, $hasLegacyDocs) {
             $avatarPath = $request->hasFile('avatar')
-                ? $request->file('avatar')->store('avatars', 'public')
+                ? MediaStorageService::storePublic($request->file('avatar'), 'avatars')
                 : null;
 
             $user = User::query()->create([
@@ -128,7 +129,7 @@ class AuthController extends Controller
 
             $vehicleFile = $request->file('vehicle_photo') ?? $request->file('vehicle_photo_front');
             $vehiclePhotoPath = $vehicleFile
-                ? $vehicleFile->store("vehicles/{$profile->id}", 'public')
+                ? MediaStorageService::storePublic($vehicleFile, "vehicles/{$profile->id}")
                 : null;
 
             Vehicle::query()->create([
@@ -369,10 +370,8 @@ class AuthController extends Controller
         ]);
 
         if ($request->hasFile('avatar')) {
-            if ($user->avatar_path) {
-                Storage::disk('public')->delete($user->avatar_path);
-            }
-            $user->avatar_path = $request->file('avatar')->store('avatars', 'public');
+            MediaStorageService::deletePublic($user->avatar_path);
+            $user->avatar_path = MediaStorageService::storePublic($request->file('avatar'), 'avatars');
         }
 
         $user->fill(array_intersect_key($validated, array_flip(['name', 'phone'])));
@@ -425,7 +424,7 @@ class AuthController extends Controller
             'phone' => $user->phone,
             'role' => $user->role,
             'status' => $user->status,
-            'avatar_url' => $user->avatar_path ? Storage::disk('public')->url($user->avatar_path) : null,
+            'avatar_url' => MediaStorageService::url($user->avatar_path),
             'phone_verified_at' => $user->phone_verified_at,
             'email_verified_at' => $user->email_verified_at,
             'customer_profile' => $user->customerProfile,

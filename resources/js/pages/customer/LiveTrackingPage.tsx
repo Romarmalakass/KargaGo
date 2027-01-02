@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import api from '@/lib/api';
 import { getEcho } from '@/lib/echo';
-import { fetchDrivingRoute } from '@/lib/route';
+import { computeBearingDeg, fetchDrivingRoute } from '@/lib/route';
 import CustomerShell from '@/components/CustomerShell';
 import MapCanvas, { MapMarkerPoint } from '@/components/MapCanvas';
 import { Booking } from '@/types/logistics';
@@ -297,6 +297,12 @@ export default function LiveTrackingPage() {
                             lng: effectiveDriverCoords.lng,
                             label: booking.driver?.name || 'Driver',
                             type: 'driver' as const,
+                            bearing: computeBearingDeg(
+                                effectiveDriverCoords.lat,
+                                effectiveDriverCoords.lng,
+                                goingToDropoff ? Number(booking.dropoff_lat) : Number(booking.pickup_lat),
+                                goingToDropoff ? Number(booking.dropoff_lng) : Number(booking.pickup_lng)
+                            ),
                         },
                     ]
                   : []),
