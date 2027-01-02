@@ -49,6 +49,8 @@ Route::post('/pricing/quote', [VehicleAndPricingController::class, 'quote']);
 Route::get('/promotions', [VehicleAndPricingController::class, 'promotions']);
 Route::post('/coupons/validate', [VehicleAndPricingController::class, 'validateCoupon']);
 Route::get('/track/{shareToken}', [CustomerBookingController::class, 'publicTrack']);
+Route::get('/track/{shareToken}/messages', [ChatController::class, 'publicIndex']);
+Route::post('/track/{shareToken}/messages', [ChatController::class, 'publicStore'])->middleware('throttle:60,1');
 
 Route::prefix('auth')->group(function () {
     Route::middleware('throttle:auth')->group(function () {

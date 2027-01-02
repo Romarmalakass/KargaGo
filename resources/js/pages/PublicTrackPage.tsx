@@ -1,6 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { ChevronDown, ChevronUp, LocateFixed, Package, RefreshCw, Star } from 'lucide-react';
+import {
+    ChevronDown,
+    ChevronLeft,
+    ChevronUp,
+    LocateFixed,
+    MessageSquare,
+    Package,
+    Phone,
+    Plus,
+    RefreshCw,
+    Star,
+} from 'lucide-react';
 import api from '@/lib/api';
 import { fetchDrivingRoute } from '@/lib/route';
 import MapCanvas, { MapMarkerPoint } from '@/components/MapCanvas';
@@ -19,6 +30,7 @@ interface PublicTrackingData {
     vehicle_category?: { name: string };
     driver?: {
         name: string;
+        phone?: string | null;
         avatar_url?: string | null;
         rating: number;
         current_lat?: number | null;
@@ -36,11 +48,17 @@ export default function PublicTrackPage() {
     const { shareToken: paramToken } = useParams<{ shareToken: string }>();
     const [searchParams] = useSearchParams();
     const shareToken = paramToken || searchParams.get('token') || '';
+
     const [tracking, setTracking] = useState<PublicTrackingData | null>(null);
     const [routeCoords, setRouteCoords] = useState<[number, number][]>([]);
     const [detailsOpen, setDetailsOpen] = useState(false);
     const [error, setError] = useState(false);
     const [recenterTick, setRecenterTick] = useState(0);
+
+    const [chatOpen, setChatOpen] = useState(false);
+    const [messages, setMessages] = useState<Array<{ id: number; sender_role: string; body: string }>>([]);
+    const [chatText, setChatText] = useState('');
+    const [sendingChat, setSendingChat] = useState(false);
 
     const load = () => {
         if (!shareToken) {
@@ -52,11 +70,25 @@ export default function PublicTrackPage() {
             .catch(() => setError(true));
     };
 
+    const loadMessages = () => {
+        if (!shareToken) return;
+        api.get(`/track/${shareToken}/messages`)
+            .then((res) => setMessages(res.data.messages || []))
+            .catch(() => {});
+    };
+
     useEffect(() => {
         load();
         const timer = setInterval(load, 4000);
         return () => clearInterval(timer);
     }, [shareToken]);
+
+    useEffect(() => {
+        if (!chatOpen) return;
+        loadMessages();
+        const timer = setInterval(loadMessages, 4000);
+        return () => clearInterval(timer);
+    }, [chatOpen, shareToken]);
 
     const goingToDropoff = tracking
         ? ['PACKAGE_PICKED_UP', 'IN_TRANSIT', 'ARRIVED_AT_DROPOFF', 'DELIVERED', 'COMPLETED'].includes(tracking.status)
@@ -83,19 +115,26 @@ export default function PublicTrackPage() {
 
     useEffect(() => {
         if (!tracking) return;
-        const fromLat = tracking.driver?.current_lat ? originLat : Number(tracking.pickup_lat);
-        const fromLng = tracking.driver?.current_lng ? originLng : Number(tracking.pickup_lng);
-        const toLat = tracking.driver?.current_lat ? targetLat : Number(tracking.dropoff_lat);
-        const toLng = tracking.driver?.current_lng ? targetLng : Number(tracking.dropoff_lng);
+        const fromLat = tracking.driver ? originLat : Number(tracking.pickup_lat);
+        const fromLng = tracking.driver ? originLng : Number(tracking.pickup_lng);
+        const toLat = tracking.driver ? targetLat : Number(tracking.dropoff_lat);
+        const toLng = tracking.driver ? targetLng : Number(tracking.dropoff_lng);
 
         fetchDrivingRoute(fromLat, fromLng, toLat, toLng).then(setRouteCoords);
-    }, [
-        tracking?.status,
-        originLat,
-        originLng,
-        targetLat,
-        targetLng,
-    ]);
+    }, [tracking?.status, originLat, originLng, targetLat, targetLng]);
+
+    const handleSendChat = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!shareToken || !chatText.trim() || sendingChat) return;
+        setSendingChat(true);
+        try {
+            await api.post(`/track/${shareToken}/messages`, { body: chatText.trim() });
+            setChatText('');
+            loadMessages();
+        } finally {
+            setSendingChat(false);
+        }
+    };
 
     if (error) {
         return (
@@ -109,6 +148,81 @@ export default function PublicTrackPage() {
         return (
             <div className="min-h-screen bg-[#F7F7F7] flex items-center justify-center p-6 text-sm text-gray-500">
                 Loading live shipment status...
+            </div>
+        );
+    }
+
+    // Full-screen Clean Chat View matching Reference Picture
+    if (chatOpen) {
+        return (
+            <div className="min-h-screen h-[100dvh] bg-white max-w-md mx-auto flex flex-col md:shadow-xl">
+                <header className="px-4 py-3.5 bg-white border-b border-gray-100 flex items-center justify-between sticky top-0 z-20">
+                    <button type="button" onClick={() => setChatOpen(false)} className="p-1 text-[#292929]">
+                        <ChevronLeft className="w-6 h-6" />
+                    </button>
+                    <h1 className="font-display font-bold text-base text-[#292929]">
+                        {tracking.driver?.name || 'Driver'}
+                    </h1>
+                    <button type="button" onClick={() => setChatOpen(false)} className="text-sm font-semibold text-[#FF6B00]">
+                        route
+                    </button>
+                </header>
+
+                <div className="flex-1 bg-white p-4 space-y-4 overflow-y-auto">
+                    {messages.length === 0 ? (
+                        <div className="text-center text-xs text-gray-400 py-10">
+                            Start chatting with the KargaGo rider.
+                        </div>
+                    ) : (
+                        messages.map((m) => {
+                            const isMine = m.sender_role === 'customer';
+                            return (
+                                <div key={m.id} className={`flex items-end gap-2 ${isMine ? 'justify-end' : 'justify-start'}`}>
+                                    {!isMine && (
+                                        <div className="w-9 h-9 rounded-full bg-[#FF6B00] text-white text-xs font-extrabold flex items-center justify-center shrink-0 overflow-hidden">
+                                            {tracking.driver?.avatar_url ? (
+                                                <img src={tracking.driver.avatar_url} alt="Driver" className="w-full h-full object-cover" />
+                                            ) : (
+                                                '🛵'
+                                            )}
+                                        </div>
+                                    )}
+                                    <div className="flex items-end gap-1.5 max-w-[75%]">
+                                        {isMine && <span className="text-[10px] text-gray-400 mb-1">Sent</span>}
+                                        <div
+                                            className={`px-3.5 py-2.5 rounded-xl text-sm leading-snug ${
+                                                isMine ? 'bg-[#6398DF] text-white' : 'bg-[#EFEFEF] text-[#292929]'
+                                            }`}
+                                        >
+                                            {m.body}
+                                        </div>
+                                    </div>
+                                    {isMine && (
+                                        <div className="w-9 h-9 rounded-full bg-[#292929] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                                            You
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
+
+                <form onSubmit={handleSendChat} className="p-3 bg-white border-t border-gray-200 flex items-center gap-2">
+                    <input
+                        type="text"
+                        value={chatText}
+                        onChange={(e) => setChatText(e.target.value)}
+                        placeholder="Enter message here"
+                        className="flex-1 text-sm px-2 py-2 focus:outline-none"
+                    />
+                    <button type="submit" disabled={!chatText.trim() || sendingChat} className="p-2 text-[#FF6B00] font-bold text-xs disabled:opacity-40">
+                        Send
+                    </button>
+                    <button type="button" onClick={() => setChatText('On the way po')} className="p-2 text-gray-500">
+                        <Plus className="w-5 h-5" />
+                    </button>
+                </form>
             </div>
         );
     }
@@ -154,12 +268,12 @@ export default function PublicTrackPage() {
                   type: 'pickup',
                   etaText: isFinished ? 'Delivered' : `${etaMinutes} min away`,
               },
-              ...(tracking.driver?.current_lat && tracking.driver?.current_lng
+              ...(tracking.driver
                   ? [
                         {
                             id: 'drv',
-                            lat: Number(tracking.driver.current_lat),
-                            lng: Number(tracking.driver.current_lng),
+                            lat: originLat,
+                            lng: originLng,
                             label: tracking.driver.name,
                             type: 'driver' as const,
                         },
@@ -177,13 +291,10 @@ export default function PublicTrackPage() {
 
     return (
         <div className="min-h-screen h-[100dvh] bg-[#F7F7F7] max-w-md mx-auto flex flex-col bg-white md:shadow-xl overflow-hidden">
-            {/* Clean White Top Header matching Lalamove Tracking View */}
+            {/* Clean White Top Header matching Reference 2 */}
             <header className="px-4 py-3 bg-white border-b border-gray-100 flex items-center justify-between shrink-0 z-30">
-                <div className="flex items-center gap-1.5">
-                    <div className="w-7 h-7 rounded-full bg-[#FF6B00] text-white font-extrabold text-xs flex items-center justify-center">
-                        K
-                    </div>
-                    <span className="text-[11px] font-bold text-gray-500 hidden sm:inline">KargaGo</span>
+                <div className="w-7 h-7 rounded-full bg-[#FF6B00] text-white font-extrabold text-xs flex items-center justify-center">
+                    K
                 </div>
                 <h1 className="font-display font-bold text-base text-[#292929]">{headerTitle}</h1>
                 <button
@@ -212,12 +323,12 @@ export default function PublicTrackPage() {
                     />
                 </div>
 
-                {/* Top Floating Status Strip inside Map (matching Reference 2) */}
-                <div className="absolute top-3 left-3 right-3 z-20 bg-white/95 backdrop-blur rounded-xl px-3.5 py-2.5 kargago-shadow border border-gray-100 flex items-start gap-2 text-xs">
-                    <span className="text-[#FF6B00] font-bold mt-0.5">&#9432;</span>
+                {/* Top Floating Status Strip inside Map */}
+                <div className="absolute top-3 left-3 right-3 z-20 bg-white/95 backdrop-blur rounded-2xl px-4 py-3 kargago-shadow border border-gray-100 flex items-start gap-2.5 text-sm">
+                    <span className="text-[#FF6B00] font-bold mt-0.5 shrink-0">&#9432;</span>
                     <div className="min-w-0 flex-1 leading-snug text-[#292929] font-medium">
                         <span>{bannerPrefix}</span>
-                        <span className="text-[#FF6B00] font-bold">{targetAddress}</span>
+                        <span className="text-[#FF6B00] font-semibold">{targetAddress}</span>
                     </div>
                 </div>
 
@@ -232,12 +343,12 @@ export default function PublicTrackPage() {
                 </button>
             </div>
 
-            {/* Bottom Sheet Driver & Delivery Card (matching Reference 2) */}
-            <div className="bg-white rounded-t-3xl kargago-sheet-shadow px-5 pt-2.5 pb-5 space-y-3 shrink-0 z-20">
+            {/* Bottom Sheet Driver & Delivery Card matching Reference 2 */}
+            <div className="bg-white rounded-t-3xl kargago-sheet-shadow px-5 pt-2.5 pb-4 space-y-3 shrink-0 z-20">
                 <button
                     type="button"
                     onClick={() => setDetailsOpen(!detailsOpen)}
-                    className="w-full flex flex-col items-center pb-1"
+                    className="w-full flex flex-col items-center pb-0.5"
                     aria-label="Toggle route details"
                 >
                     <span className="w-10 h-1 rounded-full bg-gray-200 block" />
@@ -295,7 +406,26 @@ export default function PublicTrackPage() {
                         </div>
 
                         <div className="text-center text-xs text-gray-400 pt-1">
-                            Live shared delivery tracking &bull; {tracking.tracking_number}
+                            Confirm driver details before order begins
+                        </div>
+
+                        {/* Split Chat & Call Buttons (calling Driver's saved phone number) */}
+                        <div className="grid grid-cols-2 border-t border-b border-gray-100 divide-x divide-gray-100">
+                            <button
+                                type="button"
+                                onClick={() => setChatOpen(true)}
+                                className="py-3 flex items-center justify-center gap-2 text-sm font-bold text-[#292929] hover:text-[#FF6B00]"
+                            >
+                                <MessageSquare className="w-4 h-4 text-gray-500" />
+                                Chat
+                            </button>
+                            <a
+                                href={tracking.driver.phone ? `tel:${tracking.driver.phone}` : undefined}
+                                className="py-3 flex items-center justify-center gap-2 text-sm font-bold text-[#292929] hover:text-[#FF6B00]"
+                            >
+                                <Phone className="w-4 h-4 text-gray-500" />
+                                Call
+                            </a>
                         </div>
                     </>
                 ) : (
@@ -318,7 +448,7 @@ export default function PublicTrackPage() {
                 <button
                     type="button"
                     onClick={() => setDetailsOpen(!detailsOpen)}
-                    className="w-full pt-2 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500"
+                    className="w-full pt-1 flex items-center justify-between text-xs text-gray-500"
                 >
                     <span className="flex items-center gap-2 font-medium text-[#292929]">
                         <Package className="w-4 h-4 text-gray-400" />

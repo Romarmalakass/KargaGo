@@ -1,6 +1,6 @@
 {
-  "version": "1.3.2",
-  "notes": "Matched status bar color per screen, cleaned up Live Tracking map (orange pickup route, full destination banner), and moved Simulate Rider to Driver side.",
+  "version": "1.3.3",
+  "notes": "Fixed orange route line rendering on maps and added Chat & Call buttons (using driver's saved mobile number) to the shared tracking link.",
   "required": false,
   "minNativeVersionCode": 1
 }

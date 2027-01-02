@@ -80,4 +80,59 @@ class ChatController extends Controller
             'message' => $message->load('sender:id,name,role'),
         ], 201);
     }
+
+    public function publicIndex(string $shareToken): JsonResponse
+    {
+        $booking = Booking::query()->where('share_token', $shareToken)->firstOrFail();
+
+        $conversation = Conversation::query()->firstOrCreate(
+            ['booking_id' => $booking->id],
+            ['customer_id' => $booking->customer_id, 'driver_id' => $booking->driver_id]
+        );
+
+        $messages = $conversation->messages()->with('sender:id,name,role')->get();
+
+        return response()->json([
+            'messages' => $messages,
+        ]);
+    }
+
+    public function publicStore(Request $request, string $shareToken): JsonResponse
+    {
+        $booking = Booking::query()->where('share_token', $shareToken)->firstOrFail();
+
+        $validated = $request->validate([
+            'body' => ['required', 'string', 'max:1500'],
+        ]);
+
+        $conversation = Conversation::query()->firstOrCreate(
+            ['booking_id' => $booking->id],
+            ['customer_id' => $booking->customer_id, 'driver_id' => $booking->driver_id]
+        );
+
+        $message = Message::query()->create([
+            'conversation_id' => $conversation->id,
+            'sender_id' => $booking->customer_id,
+            'sender_role' => 'customer',
+            'body' => $validated['body'],
+        ]);
+
+        $conversation->update(['last_message_at' => now()]);
+
+        if ($booking->driver_id) {
+            Notification::query()->create([
+                'user_id' => $booking->driver_id,
+                'type' => 'chat_message',
+                'title' => "Message on {$booking->tracking_number}",
+                'body' => $validated['body'],
+                'data' => ['booking_id' => $booking->id],
+            ]);
+        }
+
+        broadcast(new ChatMessageSent($booking, $message));
+
+        return response()->json([
+            'message' => $message->load('sender:id,name,role'),
+        ], 201);
+    }
 }

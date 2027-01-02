@@ -8,9 +8,12 @@ export async function fetchDrivingRoute(
         return [];
     }
 
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 4000) : null;
+
     try {
         const url = `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`;
-        const res = await fetch(url);
+        const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
         if (res.ok) {
             const json = await res.json();
             const coords = json?.routes?.[0]?.geometry?.coordinates;
@@ -19,7 +22,9 @@ export async function fetchDrivingRoute(
             }
         }
     } catch {
-        // Fallback to straight line when offline/blocked
+        // Fallback to straight line when offline/slow/blocked
+    } finally {
+        if (timeoutId) clearTimeout(timeoutId);
     }
 
     return [

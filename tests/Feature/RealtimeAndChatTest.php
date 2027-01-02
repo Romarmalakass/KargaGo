@@ -83,5 +83,18 @@ class RealtimeAndChatTest extends TestCase
             ->assertCreated();
 
         Event::assertDispatched(ChatMessageSent::class);
+
+        // Public share link exposes driver phone and allows shared chat with driver
+        $this->getJson('/api/track/share-rt-1')
+            ->assertOk()
+            ->assertJsonPath('tracking.driver.phone', $driver->phone);
+
+        $this->postJson('/api/track/share-rt-1/messages', ['body' => 'Nasa gate na po kami'])
+            ->assertCreated()
+            ->assertJsonPath('message.body', 'Nasa gate na po kami');
+
+        $this->getJson('/api/track/share-rt-1/messages')
+            ->assertOk()
+            ->assertJsonCount(2, 'messages');
     }
 }

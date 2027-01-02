@@ -563,7 +563,7 @@ class CustomerBookingController extends Controller
             ->where('share_token', $shareToken)
             ->with([
                 'vehicleCategory:id,name,slug,icon_key',
-                'driver:id,name,avatar_path',
+                'driver:id,name,phone,avatar_path',
                 'driver.driverProfile:id,user_id,current_lat,current_lng,last_location_at,rating',
                 'driver.driverProfile.primaryVehicle:id,driver_profile_id,make,model,color,plate_number,photo_path',
                 'stops:id,booking_id,sequence,type,address,latitude,longitude,status',
@@ -587,6 +587,7 @@ class CustomerBookingController extends Controller
                 'stops' => $booking->stops,
                 'driver' => $booking->driver ? [
                     'name' => $booking->driver->name,
+                    'phone' => $booking->driver->phone,
                     'avatar_url' => $booking->driver->avatar_path ? Storage::disk('public')->url($booking->driver->avatar_path) : null,
                     'rating' => $booking->driver->driverProfile?->rating,
                     'current_lat' => $booking->driver->driverProfile?->current_lat ? (float) $booking->driver->driverProfile->current_lat : null,

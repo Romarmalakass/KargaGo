@@ -44,6 +44,14 @@ const MAPLIBRE_STYLE: maplibregl.StyleSpecification = {
             tileSize: 256,
             maxzoom: 16,
         },
+        'kargago-route': {
+            type: 'geojson',
+            data: {
+                type: 'Feature',
+                properties: {},
+                geometry: { type: 'LineString', coordinates: [] },
+            },
+        },
     },
     layers: [
         {
@@ -65,6 +73,20 @@ const MAPLIBRE_STYLE: maplibregl.StyleSpecification = {
             source: 'esri-light-ref',
             minzoom: 0,
             maxzoom: 20,
+        },
+        {
+            id: 'kargago-route-line',
+            type: 'line',
+            source: 'kargago-route',
+            layout: {
+                'line-join': 'round',
+                'line-cap': 'round',
+            },
+            paint: {
+                'line-color': '#FF6B00',
+                'line-width': 5,
+                'line-opacity': 0.94,
+            },
         },
     ],
 };
@@ -246,36 +268,29 @@ export default function MapCanvas({
             map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
         }
 
-        map.on('load', () => {
-            mapLoadedRef.current = true;
-            map.resize();
-            if (!map.getSource('kargago-route')) {
-                map.addSource('kargago-route', {
-                    type: 'geojson',
-                    data: {
-                        type: 'Feature',
-                        properties: {},
-                        geometry: {
-                            type: 'LineString',
-                            coordinates: latestLineCoordsRef.current.length >= 2 ? latestLineCoordsRef.current : [],
-                        },
-                    },
-                });
-                map.addLayer({
-                    id: 'kargago-route-line',
-                    type: 'line',
-                    source: 'kargago-route',
-                    layout: {
-                        'line-join': 'round',
-                        'line-cap': 'round',
-                    },
-                    paint: {
-                        'line-color': '#FF6B00',
-                        'line-width': 5,
-                        'line-opacity': 0.92,
+        const syncLatestRoute = () => {
+            const src = map.getSource('kargago-route') as maplibregl.GeoJSONSource | undefined;
+            if (src) {
+                src.setData({
+                    type: 'Feature',
+                    properties: {},
+                    geometry: {
+                        type: 'LineString',
+                        coordinates: latestLineCoordsRef.current.length >= 2 ? latestLineCoordsRef.current : [],
                     },
                 });
             }
+        };
+
+        map.on('style.load', () => {
+            mapLoadedRef.current = true;
+            syncLatestRoute();
+        });
+
+        map.on('load', () => {
+            mapLoadedRef.current = true;
+            map.resize();
+            syncLatestRoute();
         });
 
         const delayedResize = setTimeout(() => map.resize(), 180);
@@ -362,8 +377,10 @@ export default function MapCanvas({
             }
         };
 
-        if (mapLoadedRef.current) {
+        if (mapLoadedRef.current || map.isStyleLoaded()) {
             updateRouteLayer();
+        } else {
+            map.once('style.load', updateRouteLayer);
         }
 
         if (fitBounds && validCount >= 2) {
