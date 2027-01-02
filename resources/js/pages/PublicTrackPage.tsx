@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronUp, LocateFixed, Package, RefreshCw, Star } from 'lucide-react';
 import api from '@/lib/api';
 import { fetchDrivingRoute } from '@/lib/route';
@@ -33,7 +33,9 @@ interface PublicTrackingData {
 }
 
 export default function PublicTrackPage() {
-    const { shareToken } = useParams<{ shareToken: string }>();
+    const { shareToken: paramToken } = useParams<{ shareToken: string }>();
+    const [searchParams] = useSearchParams();
+    const shareToken = paramToken || searchParams.get('token') || '';
     const [tracking, setTracking] = useState<PublicTrackingData | null>(null);
     const [routeCoords, setRouteCoords] = useState<[number, number][]>([]);
     const [detailsOpen, setDetailsOpen] = useState(false);
@@ -41,6 +43,10 @@ export default function PublicTrackPage() {
     const [recenterTick, setRecenterTick] = useState(0);
 
     const load = () => {
+        if (!shareToken) {
+            setError(true);
+            return;
+        }
         api.get(`/track/${shareToken}`)
             .then((res) => setTracking(res.data.tracking))
             .catch(() => setError(true));

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
     CheckCircle2,
@@ -118,9 +119,16 @@ export default function LiveTrackingPage() {
 
     const handleShare = () => {
         if (!booking) return;
-        const shareBase = (import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined) || window.location.origin;
-        const shareUrl = `${shareBase.replace(/\/+$/, '')}/track/${booking.share_token}?order=${encodeURIComponent(booking.tracking_number)}&lang=en_PH`;
-        const shareText = `KargaGo is handling your order! Tracking link:\n${shareUrl}`;
+        const envShareBase = import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined;
+        const shareBase =
+            envShareBase && envShareBase.trim()
+                ? envShareBase
+                : Capacitor.isNativePlatform()
+                ? 'https://karga-go.vercel.app'
+                : window.location.origin;
+        const sign = `${booking.id}${booking.tracking_number}`.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
+        const shareUrl = `${shareBase.replace(/\/+$/, '')}/share?${encodeURIComponent(booking.tracking_number)}&token=${encodeURIComponent(booking.share_token)}&lang=en_PH&sign=${sign}&source=android`;
+        const shareText = `Rider is heading to the destination point. You can track its real-time location here:\n${shareUrl}`;
         navigator.clipboard?.writeText(shareText);
         setCopiedBanner(true);
         setTimeout(() => setCopiedBanner(false), 3000);

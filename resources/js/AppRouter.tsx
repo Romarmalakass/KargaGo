@@ -22,6 +22,7 @@ import AdminCustomersPage from '@/pages/admin/AdminCustomersPage';
 import AdminPricingPage from '@/pages/admin/AdminPricingPage';
 import AdminFinancePage from '@/pages/admin/AdminFinancePage';
 import AdminAnalyticsPage from '@/pages/admin/AdminAnalyticsPage';
+import OtaUpdater from '@/components/OtaUpdater';
 
 export default function AppRouter() {
     const { token, setUser, logout } = useAuthStore();
@@ -35,12 +36,14 @@ export default function AppRouter() {
 
     return (
         <BrowserRouter>
+            <OtaUpdater />
             <Routes>
                 <Route path="/" element={<CustomerHomePage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/book" element={<BookingWizardPage />} />
                 <Route path="/track-order/:id" element={<LiveTrackingPage />} />
                 <Route path="/track/:shareToken" element={<PublicTrackPage />} />
+                <Route path="/share" element={<PublicTrackPage />} />
                 <Route path="/history" element={<CustomerHistoryPage />} />
                 <Route path="/account" element={<CustomerAccountPage />} />
 

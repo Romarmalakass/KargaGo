@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { Capacitor } from '@capacitor/core';
 
 export function getApiOrigin(): string {
     if (typeof window !== 'undefined') {
@@ -10,6 +11,9 @@ export function getApiOrigin(): string {
     const envUrl = import.meta.env.VITE_API_URL;
     if (envUrl && String(envUrl).trim()) {
         return String(envUrl).trim().replace(/\/+$/, '');
+    }
+    if (Capacitor.isNativePlatform()) {
+        return 'https://kargago-api.onrender.com';
     }
     return '';
 }
