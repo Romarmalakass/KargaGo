@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Bell, CheckCircle2, LocateFixed, Navigation, Power, Star, TrendingUp } from 'lucide-react';
+import { AlertCircle, Bell, CheckCircle2, LocateFixed, MessageSquare, Navigation, Power, Star, TrendingUp } from 'lucide-react';
 import api from '@/lib/api';
 import DriverShell from '@/components/DriverShell';
 import MapCanvas, { MapMarkerPoint } from '@/components/MapCanvas';
@@ -246,10 +246,9 @@ export default function DriverDashboardPage() {
                     <div className="space-y-2">
                         <h2 className="text-xs font-bold uppercase text-gray-400">Active Deliveries</h2>
                         {data.active_deliveries.map((b) => (
-                            <Link
+                            <div
                                 key={b.id}
-                                to={`/driver/active/${b.id}`}
-                                className="block p-4 rounded-2xl border-2 border-[#FF6B00] bg-[#FFF3EB]/50 space-y-1.5"
+                                className="p-4 rounded-2xl border-2 border-[#FF6B00] bg-[#FFF3EB]/50 space-y-2.5"
                             >
                                 <div className="flex items-center justify-between">
                                     <span className="font-bold text-sm text-[#292929]">{b.tracking_number}</span>
@@ -259,10 +258,21 @@ export default function DriverDashboardPage() {
                                 </div>
                                 <div className="text-xs text-gray-600 truncate">Pickup: {b.pickup_address}</div>
                                 <div className="text-xs text-gray-600 truncate">Drop-off: {b.dropoff_address}</div>
-                                <div className="text-xs font-bold text-[#FF6B00] flex items-center gap-1 pt-1">
-                                    <Navigation className="w-3.5 h-3.5" /> Open Delivery, Chat &amp; Call &rarr;
+                                <div className="grid grid-cols-2 gap-2 pt-1">
+                                    <Link
+                                        to={`/driver/active/${b.id}?chat=1`}
+                                        className="py-2.5 px-3 rounded-xl bg-[#FF6B00] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                                    >
+                                        <MessageSquare className="w-3.5 h-3.5" /> Chat Customer
+                                    </Link>
+                                    <Link
+                                        to={`/driver/active/${b.id}`}
+                                        className="py-2.5 px-3 rounded-xl bg-[#292929] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                                    >
+                                        <Navigation className="w-3.5 h-3.5" /> Open Delivery
+                                    </Link>
                                 </div>
-                            </Link>
+                            </div>
                         ))}
                     </div>
                 )}

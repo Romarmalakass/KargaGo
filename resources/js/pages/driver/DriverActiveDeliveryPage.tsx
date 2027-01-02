@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
     Camera,
     CheckCircle2,
@@ -37,6 +37,7 @@ const PROGRESS_STEPS = [
 
 export default function DriverActiveDeliveryPage() {
     const { id } = useParams<{ id?: string }>();
+    const [searchParams, setSearchParams] = useSearchParams();
     const [booking, setBooking] = useState<Booking | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -60,11 +61,18 @@ export default function DriverActiveDeliveryPage() {
     const [drawing, setDrawing] = useState(false);
 
     // Chat state
-    const [chatOpen, setChatOpen] = useState(false);
+    const [chatOpen, setChatOpen] = useState(() => searchParams.get('chat') === '1');
     const [messages, setMessages] = useState<Array<{ id: number; sender_role: string; body: string; created_at?: string }>>([]);
     const [chatText, setChatText] = useState('');
     const [sendingChat, setSendingChat] = useState(false);
+    const [chatError, setChatError] = useState<string | null>(null);
     const chatBottomRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        if (searchParams.get('chat') === '1') {
+            setChatOpen(true);
+        }
+    }, [searchParams]);
 
     const loadBooking = async () => {
         try {
@@ -262,11 +270,14 @@ export default function DriverActiveDeliveryPage() {
     const sendChat = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!booking || !chatText.trim() || sendingChat) return;
+        setChatError(null);
         setSendingChat(true);
         try {
             await api.post(`/bookings/${booking.id}/messages`, { body: chatText.trim() });
             setChatText('');
             await loadMessages(booking.id);
+        } catch (err: any) {
+            setChatError(err?.response?.data?.message || 'Could not send message. Please try again.');
         } finally {
             setSendingChat(false);
         }
@@ -274,10 +285,13 @@ export default function DriverActiveDeliveryPage() {
 
     const sendQuickReply = async (text: string) => {
         if (!booking || sendingChat) return;
+        setChatError(null);
         setSendingChat(true);
         try {
             await api.post(`/bookings/${booking.id}/messages`, { body: text });
             await loadMessages(booking.id);
+        } catch (err: any) {
+            setChatError(err?.response?.data?.message || 'Could not send reply.');
         } finally {
             setSendingChat(false);
         }
@@ -314,12 +328,20 @@ export default function DriverActiveDeliveryPage() {
     const customerPhone = booking.customer?.phone || booking.pickup_contact_phone || booking.dropoff_contact_phone;
     const currentStepIdx = PROGRESS_STEPS.findIndex((s) => s.key === booking.status);
 
-    // Full-screen clean Chat View (matching customer chat UI)
+    // Full-screen clean Chat View (matching customer chat UI, pinned bottom input bar)
     if (chatOpen) {
+        const closeChat = () => {
+            setChatOpen(false);
+            if (searchParams.get('chat')) {
+                searchParams.delete('chat');
+                setSearchParams(searchParams, { replace: true });
+            }
+        };
+
         return (
-            <div className="min-h-screen bg-white flex flex-col max-w-2xl mx-auto">
-                <header className="px-4 py-3.5 bg-white border-b border-gray-100 flex items-center justify-between sticky top-0 z-20">
-                    <button type="button" onClick={() => setChatOpen(false)} className="p-1 text-[#292929]">
+            <div className="h-[100dvh] bg-white flex flex-col max-w-2xl mx-auto overflow-hidden">
+                <header className="px-4 py-3.5 bg-white border-b border-gray-100 flex items-center justify-between shrink-0 z-20">
+                    <button type="button" onClick={closeChat} className="p-1 text-[#292929]">
                         <ChevronLeft className="w-6 h-6" />
                     </button>
                     <div className="text-center">
@@ -328,7 +350,7 @@ export default function DriverActiveDeliveryPage() {
                         </h1>
                         <div className="text-[11px] text-gray-400 font-medium">{booking.tracking_number}</div>
                     </div>
-                    <button type="button" onClick={() => setChatOpen(false)} className="text-sm font-bold text-[#FF6B00]">
+                    <button type="button" onClick={closeChat} className="text-sm font-bold text-[#FF6B00]">
                         Delivery
                     </button>
                 </header>
@@ -370,8 +392,14 @@ export default function DriverActiveDeliveryPage() {
                     <div ref={chatBottomRef} />
                 </div>
 
+                {chatError && (
+                    <div className="px-4 py-2 bg-red-50 border-t border-red-200 text-xs font-semibold text-red-700 shrink-0">
+                        {chatError}
+                    </div>
+                )}
+
                 {/* One-tap quick replies for riders */}
-                <div className="px-3 py-2 bg-[#F7F7F7] border-t border-gray-100 flex gap-2 overflow-x-auto no-scrollbar">
+                <div className="px-3 py-2 bg-[#F7F7F7] border-t border-gray-100 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
                     {QUICK_REPLIES.map((qr) => (
                         <button
                             key={qr}
@@ -385,7 +413,7 @@ export default function DriverActiveDeliveryPage() {
                     ))}
                 </div>
 
-                <form onSubmit={sendChat} className="p-3 bg-white border-t border-gray-200 flex items-center gap-2">
+                <form onSubmit={sendChat} className="p-3 bg-white border-t border-gray-200 flex items-center gap-2 shrink-0">
                     <input
                         type="text"
                         value={chatText}
@@ -396,9 +424,10 @@ export default function DriverActiveDeliveryPage() {
                     <button
                         type="submit"
                         disabled={!chatText.trim() || sendingChat}
-                        className="p-2.5 rounded-full bg-[#FF6B00] text-white disabled:opacity-40"
+                        className="px-4 py-2.5 rounded-full bg-[#FF6B00] text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-40"
                     >
-                        <Send className="w-4 h-4" />
+                        <Send className="w-3.5 h-3.5" />
+                        <span>{sendingChat ? '...' : 'Send'}</span>
                     </button>
                 </form>
             </div>
@@ -420,27 +449,43 @@ export default function DriverActiveDeliveryPage() {
                     <div className="text-[11px] font-bold text-[#FF6B00]">{booking.tracking_number}</div>
                     <div className="font-bold text-sm truncate">{booking.status.replaceAll('_', ' ')}</div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setChatOpen(true);
+                            loadMessages(booking.id);
+                        }}
+                        className="px-2.5 py-2 rounded-xl bg-white text-[#292929] text-xs font-bold flex items-center gap-1"
+                    >
+                        <MessageSquare className="w-3.5 h-3.5 text-[#FF6B00]" />
+                        <span>Chat</span>
+                        {messages.length > 0 && (
+                            <span className="px-1.5 py-0.2 rounded-full bg-[#FF6B00] text-white text-[10px]">
+                                {messages.length}
+                            </span>
+                        )}
+                    </button>
                     {booking.status !== 'DELIVERED' && booking.status !== 'COMPLETED' && (
                         <button
                             type="button"
                             onClick={() => setSimulating(!simulating)}
-                            className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                            className={`px-2.5 py-2 rounded-xl text-xs font-bold transition ${
                                 simulating
                                     ? 'bg-emerald-500 text-white animate-pulse'
                                     : 'bg-gray-700 text-white hover:bg-gray-600'
                             }`}
                         >
-                            {simulating ? 'Simulating...' : 'Simulate Ride'}
+                            {simulating ? 'Simulating...' : 'Simulate'}
                         </button>
                     )}
                     <a
                         href={`https://www.google.com/maps/dir/?api=1&destination=${activeTargetCoords}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-3.5 py-2 rounded-xl bg-[#FF6B00] text-white text-xs font-bold flex items-center gap-1.5"
+                        className="px-3 py-2 rounded-xl bg-[#FF6B00] text-white text-xs font-bold flex items-center gap-1"
                     >
-                        <Navigation className="w-3.5 h-3.5" /> Navigate
+                        <Navigation className="w-3.5 h-3.5" /> Maps
                     </a>
                 </div>
             </header>
