@@ -1,6 +1,6 @@
 {
-  "version": "1.3.5",
-  "notes": "Fixed driver offer expiration on sync queue, auto-online new drivers, and reliable marketplace & active delivery visibility.",
+  "version": "1.3.6",
+  "notes": "Auto-redirect logged-in drivers straight to Driver Portal on launch/update and highlight Driver Signup.",
   "required": false,
   "minNativeVersionCode": 1
 }

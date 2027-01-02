@@ -250,6 +250,13 @@ export default function AuthPage() {
                         >
                             {submitting ? 'Creating Account...' : 'Create Account'}
                         </button>
+                        <Link
+                            to="/driver/register"
+                            className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl border border-[#FF6B00] bg-[#FFF3EB] text-[#FF6B00] font-bold text-xs"
+                        >
+                            <Truck className="w-4 h-4" />
+                            Rider / Driver? Register as Driver Here
+                        </Link>
                     </form>
                 )}
 

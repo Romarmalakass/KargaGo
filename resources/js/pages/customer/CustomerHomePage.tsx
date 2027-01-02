@@ -65,6 +65,16 @@ export default function CustomerHomePage() {
     const [loadingTiers, setLoadingTiers] = useState(false);
 
     useEffect(() => {
+        if (user?.role === 'driver') {
+            navigate('/driver', { replace: true });
+            return;
+        }
+        if (user?.role === 'admin') {
+            navigate('/admin', { replace: true });
+        }
+    }, [user?.role, navigate]);
+
+    useEffect(() => {
         api.get('/vehicles')
             .then((res) => {
                 const list: VehicleCategory[] = res.data.vehicles || [];
