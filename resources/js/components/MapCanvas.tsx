@@ -212,24 +212,32 @@ function createPinElement(m: MapMarkerPoint, showRadar: boolean): HTMLElement {
         pin.style.justifyContent = 'center';
         pin.innerText = m.label || 'S';
     } else if (m.type === 'driver') {
-        pin.style.width = '36px';
-        pin.style.height = '44px';
+        pin.style.width = '38px';
+        pin.style.height = '54px';
         pin.style.display = 'flex';
         pin.style.alignItems = 'center';
         pin.style.justifyContent = 'center';
-        pin.style.filter = 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))';
+        pin.style.filter = 'drop-shadow(0 3px 6px rgba(0,0,0,0.32))';
         if (typeof m.bearing === 'number') {
             pin.style.transform = `rotate(${m.bearing}deg)`;
         }
-        pin.innerHTML = `<svg width="32" height="40" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="13" y="2" width="6" height="9" rx="3" fill="#292929"/>
-            <rect x="6" y="9" width="20" height="4" rx="2" fill="#292929"/>
-            <rect x="10" y="10" width="12" height="16" rx="5" fill="#FF6B00" stroke="#FFFFFF" stroke-width="1.5"/>
-            <circle cx="16" cy="17" r="4.2" fill="#FFFFFF"/>
-            <circle cx="16" cy="17" r="2.8" fill="#292929"/>
-            <rect x="8.5" y="24" width="15" height="11" rx="2.5" fill="#FF6B00" stroke="#FFFFFF" stroke-width="1.5"/>
-            <rect x="11" y="27" width="10" height="5" rx="1" fill="#E85E00"/>
-            <rect x="13.5" y="34" width="5" height="4.5" rx="2" fill="#292929"/>
+        pin.innerHTML = `<svg width="36" height="52" viewBox="0 0 64 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="26.5" y="4" width="11" height="20" rx="5.5" fill="#2F3437"/>
+            <rect x="26" y="72" width="12" height="19" rx="6" fill="#2F3437"/>
+            <rect x="20" y="64" width="4" height="12" rx="2" fill="#23272A"/>
+            <rect x="40" y="64" width="4" height="12" rx="2" fill="#23272A"/>
+            <path d="M12 31 L22 29 L22 33 L13 35 Z" fill="#2F3437"/>
+            <path d="M52 31 L42 29 L42 33 L51 35 Z" fill="#2F3437"/>
+            <path d="M15 37 L23 34 L23.5 36.5 L16 39.5 Z" fill="#23272A"/>
+            <path d="M49 37 L41 34 L40.5 36.5 L48 39.5 Z" fill="#23272A"/>
+            <path d="M25 18 Q32 10 39 18 L41 29 L23 29 Z" fill="#FF6B00"/>
+            <rect x="26.5" y="21" width="11" height="5" rx="2.5" fill="#FFD21E"/>
+            <path d="M18 30 Q32 23 46 30 L43 40 L21 40 Z" fill="#FF7A14"/>
+            <path d="M24 31 L40 31 L38 37 L26 37 Z" fill="#3A3F42"/>
+            <path d="M20 38 L44 38 C47 50 47.5 64 42 75 Q32 80 22 75 C16.5 64 17 50 20 38 Z" fill="#FF6B00"/>
+            <rect x="23" y="42" width="18" height="27" rx="6" fill="#2C3135"/>
+            <rect x="25" y="44" width="14" height="22" rx="5" fill="#383D42"/>
+            <path d="M25 71 Q32 72.5 39 71 L38 76 Q32 78 26 76 Z" fill="#D91E18"/>
         </svg>`;
     } else {
         pin.style.width = '18px';

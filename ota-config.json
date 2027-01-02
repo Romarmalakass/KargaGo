@@ -1,6 +1,6 @@
 {
-  "version": "1.3.6",
-  "notes": "Auto-redirect logged-in drivers straight to Driver Portal on launch/update and highlight Driver Signup.",
+  "version": "1.3.7",
+  "notes": "Updated driver map marker to the clean top-down orange scooter/motorcycle icon.",
   "required": false,
   "minNativeVersionCode": 1
 }
