@@ -68,11 +68,15 @@ export default function PublicTrackPage() {
 
     const originLat = tracking?.driver?.current_lat
         ? Number(tracking.driver.current_lat)
+        : tracking?.driver && !goingToDropoff
+        ? Number(tracking.pickup_lat) - 0.015
         : tracking
         ? Number(tracking.pickup_lat)
         : 0;
     const originLng = tracking?.driver?.current_lng
         ? Number(tracking.driver.current_lng)
+        : tracking?.driver && !goingToDropoff
+        ? Number(tracking.pickup_lng) - 0.012
         : tracking
         ? Number(tracking.pickup_lng)
         : 0;

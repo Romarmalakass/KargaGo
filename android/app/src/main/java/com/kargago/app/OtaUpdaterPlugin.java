@@ -70,6 +70,20 @@ public class OtaUpdaterPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setSystemBars(PluginCall call) {
+        final String statusColor = call.getString("statusColor", "#FF6B00");
+        final boolean lightStatusIcons = call.getBoolean("lightStatusIcons", false);
+        final String navColor = call.getString("navColor", "#FFFFFF");
+        final boolean lightNavIcons = call.getBoolean("lightNavIcons", true);
+        getActivity().runOnUiThread(() -> {
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).applySystemBarAppearance(statusColor, lightStatusIcons, navColor, lightNavIcons);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void downloadAndApply(PluginCall call) {
         final String zipUrl = call.getString("zipUrl", "");
         final String hash = call.getString("hash", "");

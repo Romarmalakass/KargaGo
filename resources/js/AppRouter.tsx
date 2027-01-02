@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import api from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import AuthPage from '@/pages/auth/AuthPage';
@@ -23,6 +25,56 @@ import AdminPricingPage from '@/pages/admin/AdminPricingPage';
 import AdminFinancePage from '@/pages/admin/AdminFinancePage';
 import AdminAnalyticsPage from '@/pages/admin/AdminAnalyticsPage';
 import OtaUpdater from '@/components/OtaUpdater';
+
+interface SystemBarsPlugin {
+    setSystemBars: (opts: {
+        statusColor: string;
+        lightStatusIcons: boolean;
+        navColor: string;
+        lightNavIcons: boolean;
+    }) => Promise<void>;
+}
+
+const KargaGoSystemBars = registerPlugin<SystemBarsPlugin>('KargaGoOta');
+
+function SystemBarSync() {
+    const location = useLocation();
+
+    useEffect(() => {
+        if (!Capacitor.isNativePlatform()) return;
+        const p = location.pathname;
+
+        let statusColor = '#FFFFFF';
+        let lightStatusIcons = true;
+        let navColor = '#FFFFFF';
+        let lightNavIcons = true;
+
+        if (p === '/') {
+            statusColor = '#FF6B00';
+            lightStatusIcons = false;
+        } else if (p === '/driver' || p.startsWith('/driver/active')) {
+            statusColor = '#292929';
+            lightStatusIcons = false;
+            navColor = '#292929';
+            lightNavIcons = false;
+        } else if (p.startsWith('/driver/') && p !== '/driver/register') {
+            navColor = '#292929';
+            lightNavIcons = false;
+        }
+
+        KargaGoSystemBars.setSystemBars({
+            statusColor,
+            lightStatusIcons,
+            navColor,
+            lightNavIcons,
+        }).catch(() => {});
+
+        StatusBar.setBackgroundColor({ color: statusColor }).catch(() => {});
+        StatusBar.setStyle({ style: lightStatusIcons ? Style.Dark : Style.Light }).catch(() => {});
+    }, [location.pathname]);
+
+    return null;
+}
 
 export default function AppRouter() {
     const { token, setUser, logout } = useAuthStore();
@@ -57,6 +109,7 @@ export default function AppRouter() {
 
     return (
         <BrowserRouter>
+            <SystemBarSync />
             <OtaUpdater />
             <Routes>
                 <Route path="/" element={<CustomerHomePage />} />

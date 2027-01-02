@@ -35,7 +35,6 @@ export default function LiveTrackingPage() {
     const [routeCoords, setRouteCoords] = useState<[number, number][]>([]);
     const [menuOpen, setMenuOpen] = useState(false);
     const [copiedBanner, setCopiedBanner] = useState(false);
-    const [simulating, setSimulating] = useState(false);
 
     const [cancelOpen, setCancelOpen] = useState(false);
     const [cancelReason, setCancelReason] = useState('Changed my mind');
@@ -102,21 +101,6 @@ export default function LiveTrackingPage() {
         if (chatOpen) fetchChat();
     }, [chatOpen]);
 
-    // Auto-simulate rider movement when user toggles Simulate Rider
-    useEffect(() => {
-        if (!simulating || !booking?.driver) return;
-        const step = () => {
-            api.post(`/customer/bookings/${booking.id}/simulate-movement`)
-                .then((res) => {
-                    setDriverCoords({ lat: Number(res.data.latitude), lng: Number(res.data.longitude) });
-                })
-                .catch(() => setSimulating(false));
-        };
-        step();
-        const timer = setInterval(step, 2500);
-        return () => clearInterval(timer);
-    }, [simulating, booking?.id, booking?.driver?.id]);
-
     const handleShare = () => {
         if (!booking) return;
         const envShareBase = import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined;
@@ -181,17 +165,25 @@ export default function LiveTrackingPage() {
     const isFinished = booking ? (booking.status === 'DELIVERED' || booking.status === 'COMPLETED') : false;
     const goingToDropoff = booking ? ['PACKAGE_PICKED_UP', 'IN_TRANSIT', 'ARRIVED_AT_DROPOFF'].includes(booking.status) : false;
 
+    const effectiveDriverCoords =
+        booking?.driver && !isFinished
+            ? driverCoords || {
+                  lat: Number(booking.pickup_lat) - 0.015,
+                  lng: Number(booking.pickup_lng) - 0.012,
+              }
+            : driverCoords;
+
     useEffect(() => {
         if (!booking) return;
         const toLat = goingToDropoff ? Number(booking.dropoff_lat) : Number(booking.pickup_lat);
         const toLng = goingToDropoff ? Number(booking.dropoff_lng) : Number(booking.pickup_lng);
-        const fromLat = driverCoords ? driverCoords.lat : Number(booking.pickup_lat);
-        const fromLng = driverCoords ? driverCoords.lng : Number(booking.pickup_lng);
-        const destLat = driverCoords ? toLat : Number(booking.dropoff_lat);
-        const destLng = driverCoords ? toLng : Number(booking.dropoff_lng);
+        const fromLat = effectiveDriverCoords ? effectiveDriverCoords.lat : Number(booking.pickup_lat);
+        const fromLng = effectiveDriverCoords ? effectiveDriverCoords.lng : Number(booking.pickup_lng);
+        const destLat = effectiveDriverCoords ? toLat : Number(booking.dropoff_lat);
+        const destLng = effectiveDriverCoords ? toLng : Number(booking.dropoff_lng);
 
         fetchDrivingRoute(fromLat, fromLng, destLat, destLng).then(setRouteCoords);
-    }, [booking?.id, booking?.status, driverCoords?.lat, driverCoords?.lng, goingToDropoff]);
+    }, [booking?.id, booking?.status, effectiveDriverCoords?.lat, effectiveDriverCoords?.lng, goingToDropoff]);
 
     if (loading || !booking) {
         return (
@@ -297,12 +289,12 @@ export default function LiveTrackingPage() {
                   type: 'pickup',
                   etaText: `${etaMinutes} min away`,
               },
-              ...(driverCoords
+              ...(effectiveDriverCoords
                   ? [
                         {
                             id: 'driver',
-                            lat: driverCoords.lat,
-                            lng: driverCoords.lng,
+                            lat: effectiveDriverCoords.lat,
+                            lng: effectiveDriverCoords.lng,
                             label: booking.driver?.name || 'Driver',
                             type: 'driver' as const,
                         },
@@ -336,19 +328,6 @@ export default function LiveTrackingPage() {
                             >
                                 <Share2 className="w-4 h-4 text-[#FF6B00]" /> Share Tracking Link
                             </button>
-                            {booking.driver && !isFinished && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setSimulating(!simulating);
-                                        setMenuOpen(false);
-                                    }}
-                                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#FFF3EB] font-semibold flex items-center gap-2"
-                                >
-                                    <Navigation className="w-4 h-4 text-[#FF6B00]" />
-                                    {simulating ? 'Stop Rider Simulation' : 'Simulate Rider Movement'}
-                                </button>
-                            )}
                             {['AVAILABLE', 'OFFER_RECEIVED', 'ACCEPTED', 'ARRIVING_AT_PICKUP'].includes(booking.status) && (
                                 <button
                                     type="button"
@@ -372,32 +351,6 @@ export default function LiveTrackingPage() {
                 </div>
             )}
 
-            {/* Driver En Route Top Strip (Picture 8) */}
-            {!isFindingDriver && booking.driver && (
-                <div className="px-4 py-2.5 bg-white border-b border-gray-100 flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-start gap-2 min-w-0">
-                        <span className="text-[#FF6B00] mt-0.5">&#9432;</span>
-                        <span className="text-[#292929] font-medium truncate">
-                            {isFinished ? 'Delivered to ' : 'The driver is on the way to '}
-                            <span className="text-[#FF6B00] font-bold">
-                                {goingToDropoff ? booking.dropoff_address : booking.pickup_address}
-                            </span>
-                        </span>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => setSimulating(!simulating)}
-                        className={`shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold transition ${
-                            simulating
-                                ? 'bg-emerald-600 text-white animate-pulse'
-                                : 'bg-[#FFF3EB] text-[#FF6B00] border border-[#FFD5B8]'
-                        }`}
-                    >
-                        {simulating ? 'Simulating...' : 'Simulate Rider'}
-                    </button>
-                </div>
-            )}
-
             {/* MapLibre GL JS Map */}
             <div className="flex-1 min-h-[360px] relative">
                 <div className="absolute inset-0">
@@ -408,29 +361,29 @@ export default function LiveTrackingPage() {
                         markers={markers}
                         routeCoordinates={routeCoords}
                         showRadar={isFindingDriver}
-                        showControls={!isFindingDriver}
+                        showControls={false}
                         heightClass="h-full w-full"
                     />
                 </div>
-                {!isFindingDriver && booking.delivery_otp && !isFinished && (
-                    <div className="absolute top-3 left-3 z-20 bg-white/95 px-3 py-1.5 rounded-xl kargago-shadow text-xs font-bold">
-                        Drop-off OTP: <span className="text-[#FF6B00]">{booking.delivery_otp}</span>
+
+                {/* Floating Driver En Route Card matching Reference Screenshot */}
+                {!isFindingDriver && booking.driver && (
+                    <div className="absolute top-3 left-3 right-3 z-20 bg-white/95 backdrop-blur rounded-2xl px-4 py-3 kargago-shadow border border-gray-100 flex items-start gap-2.5 text-sm">
+                        <span className="text-[#FF6B00] font-bold mt-0.5 shrink-0">&#9432;</span>
+                        <span className="text-[#292929] font-medium leading-snug">
+                            {isFinished ? 'Delivered to ' : 'The driver is on the way to '}
+                            <span className="text-[#FF6B00] font-semibold">
+                                {goingToDropoff ? booking.dropoff_address : booking.pickup_address}
+                            </span>
+                        </span>
                     </div>
                 )}
-                {!isFindingDriver && (
-                    <button
-                        type="button"
-                        onClick={handleShare}
-                        className="absolute bottom-3 left-3 z-20 px-3 py-2 rounded-xl bg-white kargago-shadow text-xs font-bold text-[#FF6B00] flex items-center gap-1.5"
-                    >
-                        <Share2 className="w-3.5 h-3.5" /> Share Link
-                    </button>
-                )}
+
                 {!isFindingDriver && (
                     <button
                         type="button"
                         onClick={fetchBooking}
-                        className="absolute bottom-3 right-3 z-20 p-2.5 rounded-xl bg-white kargago-shadow text-[#292929]"
+                        className="absolute bottom-4 right-3 z-20 w-10 h-10 rounded-full bg-white kargago-shadow border border-gray-100 flex items-center justify-center text-[#292929]"
                         title="Refresh location"
                     >
                         <LocateFixed className="w-4 h-4" />

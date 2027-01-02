@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import api from '@/lib/api';
 import { getEcho } from '@/lib/echo';
+import { fetchDrivingRoute } from '@/lib/route';
 import DriverShell from '@/components/DriverShell';
 import MapCanvas, { MapMarkerPoint } from '@/components/MapCanvas';
 import { Booking } from '@/types/logistics';
@@ -40,6 +41,9 @@ export default function DriverActiveDeliveryPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [simulating, setSimulating] = useState(false);
+    const [driverPos, setDriverPos] = useState<{ lat: number; lng: number } | null>(null);
+    const [routeCoords, setRouteCoords] = useState<[number, number][]>([]);
 
     // Pickup proof state
     const [senderConfirmed, setSenderConfirmed] = useState(true);
@@ -122,6 +126,50 @@ export default function DriverActiveDeliveryPage() {
             chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
         }
     }, [messages.length, chatOpen]);
+
+    // Driver-side route polyline & movement simulator toward pickup or dropoff
+    useEffect(() => {
+        if (!booking) return;
+        const toPickup = ['ACCEPTED', 'ARRIVING_AT_PICKUP', 'ARRIVED_AT_PICKUP'].includes(booking.status);
+        const targetLat = toPickup ? Number(booking.pickup_lat) : Number(booking.dropoff_lat);
+        const targetLng = toPickup ? Number(booking.pickup_lng) : Number(booking.dropoff_lng);
+        const startLat = driverPos?.lat ?? (Number(booking.driver?.driver_profile?.current_lat) || targetLat - 0.015);
+        const startLng = driverPos?.lng ?? (Number(booking.driver?.driver_profile?.current_lng) || targetLng - 0.012);
+
+        if (!driverPos) {
+            setDriverPos({ lat: startLat, lng: startLng });
+        }
+        fetchDrivingRoute(startLat, startLng, targetLat, targetLng).then(setRouteCoords);
+    }, [booking?.id, booking?.status, driverPos?.lat, driverPos?.lng]);
+
+    useEffect(() => {
+        if (!simulating || !booking) return;
+        const toPickup = ['ACCEPTED', 'ARRIVING_AT_PICKUP', 'ARRIVED_AT_PICKUP'].includes(booking.status);
+        const targetLat = toPickup ? Number(booking.pickup_lat) : Number(booking.dropoff_lat);
+        const targetLng = toPickup ? Number(booking.pickup_lng) : Number(booking.dropoff_lng);
+
+        const step = () => {
+            setDriverPos((prev) => {
+                const curLat = prev?.lat ?? targetLat - 0.018;
+                const curLng = prev?.lng ?? targetLng - 0.015;
+                const nextLat = Number((curLat + (targetLat - curLat) * 0.22).toFixed(7));
+                const nextLng = Number((curLng + (targetLng - curLng) * 0.22).toFixed(7));
+
+                api.post('/driver/location', {
+                    booking_id: booking.id,
+                    latitude: nextLat,
+                    longitude: nextLng,
+                    speed_kph: 34,
+                }).catch(() => {});
+
+                return { lat: nextLat, lng: nextLng };
+            });
+        };
+
+        step();
+        const timer = setInterval(step, 2500);
+        return () => clearInterval(timer);
+    }, [simulating, booking?.id, booking?.status]);
 
     const transitionStatus = async (status: string, notes?: string) => {
         if (!booking) return;
@@ -360,23 +408,41 @@ export default function DriverActiveDeliveryPage() {
     const markers: MapMarkerPoint[] = [
         { id: 'p', lat: Number(booking.pickup_lat), lng: Number(booking.pickup_lng), label: booking.pickup_address, type: 'pickup' },
         { id: 'd', lat: Number(booking.dropoff_lat), lng: Number(booking.dropoff_lng), label: booking.dropoff_address, type: 'dropoff' },
+        ...(driverPos
+            ? [{ id: 'drv', lat: driverPos.lat, lng: driverPos.lng, label: 'You (Driver)', type: 'driver' as const }]
+            : []),
     ];
 
     return (
         <DriverShell>
-            <header className="px-4 py-3 bg-[#292929] text-white flex items-center justify-between sticky top-0 z-20">
-                <div>
+            <header className="px-4 py-3 bg-[#292929] text-white flex items-center justify-between sticky top-0 z-20 gap-2">
+                <div className="min-w-0">
                     <div className="text-[11px] font-bold text-[#FF6B00]">{booking.tracking_number}</div>
-                    <div className="font-bold text-sm">{booking.status.replaceAll('_', ' ')}</div>
+                    <div className="font-bold text-sm truncate">{booking.status.replaceAll('_', ' ')}</div>
                 </div>
-                <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${activeTargetCoords}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3.5 py-2 rounded-xl bg-[#FF6B00] text-white text-xs font-bold flex items-center gap-1.5"
-                >
-                    <Navigation className="w-3.5 h-3.5" /> Navigate
-                </a>
+                <div className="flex items-center gap-2 shrink-0">
+                    {booking.status !== 'DELIVERED' && booking.status !== 'COMPLETED' && (
+                        <button
+                            type="button"
+                            onClick={() => setSimulating(!simulating)}
+                            className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                                simulating
+                                    ? 'bg-emerald-500 text-white animate-pulse'
+                                    : 'bg-gray-700 text-white hover:bg-gray-600'
+                            }`}
+                        >
+                            {simulating ? 'Simulating...' : 'Simulate Ride'}
+                        </button>
+                    )}
+                    <a
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${activeTargetCoords}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3.5 py-2 rounded-xl bg-[#FF6B00] text-white text-xs font-bold flex items-center gap-1.5"
+                    >
+                        <Navigation className="w-3.5 h-3.5" /> Navigate
+                    </a>
+                </div>
             </header>
 
             {/* Step progress strip */}
@@ -395,8 +461,10 @@ export default function DriverActiveDeliveryPage() {
                 </div>
             </div>
 
-            <div className="h-44 w-full">
-                <MapCanvas markers={markers} heightClass="h-full w-full" />
+            <div className="h-48 w-full relative">
+                <div className="absolute inset-0">
+                    <MapCanvas markers={markers} routeCoordinates={routeCoords} fitBounds heightClass="h-full w-full" />
+                </div>
             </div>
 
             {/* Prominent Split Chat & Call Customer Action Bar */}

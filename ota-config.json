@@ -1,6 +1,6 @@
 {
-  "version": "1.3.1",
-  "notes": "Fixed Unauthenticated error on booking and automatic session recovery prompt.",
+  "version": "1.3.2",
+  "notes": "Matched status bar color per screen, cleaned up Live Tracking map (orange pickup route, full destination banner), and moved Simulate Rider to Driver side.",
   "required": false,
   "minNativeVersionCode": 1
 }

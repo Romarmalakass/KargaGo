@@ -107,6 +107,23 @@ public class MainActivity extends BridgeActivity {
         ViewCompat.requestApplyInsets(decorGroup);
     }
 
+    public void applySystemBarAppearance(String statusHex, boolean lightStatusIcons, String navHex, boolean lightNavIcons) {
+        try {
+            if (statusBarScrim != null && statusHex != null && !statusHex.isEmpty()) {
+                statusBarScrim.setBackgroundColor(Color.parseColor(statusHex));
+            }
+            if (navBarScrim != null && navHex != null && !navHex.isEmpty()) {
+                navBarScrim.setBackgroundColor(Color.parseColor(navHex));
+            }
+            Window window = getWindow();
+            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+            if (controller != null) {
+                controller.setAppearanceLightStatusBars(lightStatusIcons);
+                controller.setAppearanceLightNavigationBars(lightNavIcons);
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void requestAppPermissions() {
         List<String> needed = new ArrayList<>();
         String[] base = new String[] {

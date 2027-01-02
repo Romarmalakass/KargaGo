@@ -182,7 +182,13 @@ class DriverOrderController extends Controller
                 'matched_at' => now(),
             ]);
 
-            $profile->update(['is_available' => false]);
+            $profileUpdate = ['is_available' => false];
+            if ($profile->current_lat === null || $profile->current_lng === null) {
+                $profileUpdate['current_lat'] = round((float) $lockedBooking->pickup_lat - 0.015, 7);
+                $profileUpdate['current_lng'] = round((float) $lockedBooking->pickup_lng - 0.012, 7);
+                $profileUpdate['last_location_at'] = now();
+            }
+            $profile->update($profileUpdate);
 
             DriverAssignment::query()->create([
                 'booking_id' => $lockedBooking->id,
