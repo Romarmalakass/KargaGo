@@ -22,6 +22,7 @@ class UserSeeder extends Seeder
             ['email' => 'admin@kargago.ph'],
             [
                 'name' => 'KargaGo Operations Admin',
+                'username' => 'admin',
                 'phone' => '+639170000001',
                 'role' => 'admin',
                 'status' => 'active',
@@ -36,6 +37,7 @@ class UserSeeder extends Seeder
             ['email' => 'customer@kargago.ph'],
             [
                 'name' => 'Marco Reyes',
+                'username' => 'customer',
                 'phone' => '+639171112233',
                 'role' => 'customer',
                 'status' => 'active',

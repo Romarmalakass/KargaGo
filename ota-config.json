@@ -1,6 +1,6 @@
 {
-  "version": "1.3.0",
-  "notes": "Simplified Driver Profile & Signup (Profile Photo, Motor, Plate Number, Motor Photo — no license required).",
+  "version": "1.3.1",
+  "notes": "Fixed Unauthenticated error on booking and automatic session recovery prompt.",
   "required": false,
   "minNativeVersionCode": 1
 }

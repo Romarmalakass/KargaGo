@@ -26,7 +26,7 @@ import { FareQuote, SavedAddress } from '@/types/logistics';
 
 export default function BookingWizardPage() {
     const navigate = useNavigate();
-    const { user } = useAuthStore();
+    const { user, token, logout } = useAuthStore();
     const {
         pickup,
         dropoff,
@@ -75,16 +75,18 @@ export default function BookingWizardPage() {
     const [couponMsg, setCouponMsg] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [needsReauth, setNeedsReauth] = useState(false);
     const [idempotencyKey] = useState(() => `kg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 
     useEffect(() => {
         if (!orderContactPhone && user?.phone) {
             setOrderContactPhone(user.phone);
         }
-        if (user?.role === 'customer') {
+        if (user?.role === 'customer' && token) {
+            setNeedsReauth(false);
             api.get('/customer/addresses').then((r) => setSavedAddresses(r.data.addresses || [])).catch(() => {});
         }
-    }, [user]);
+    }, [user, token]);
 
     const fetchQuote = async (overrideCoupon?: string) => {
         const catId = vehicleCategoryId || vehicles[0]?.id;
@@ -139,7 +141,8 @@ export default function BookingWizardPage() {
     ]);
 
     const handlePlaceOrder = async () => {
-        if (!user) {
+        if (!user || !token) {
+            setReviewSheetOpen(false);
             navigate('/auth?redirect=/book');
             return;
         }
@@ -200,6 +203,13 @@ export default function BookingWizardPage() {
             resetDraft();
             navigate(`/track-order/${bookingId}`);
         } catch (err: any) {
+            if (err?.response?.status === 401) {
+                logout();
+                setNeedsReauth(true);
+                setError('Session expired or server restarted. Sign in again to submit your order (your booking details are saved).');
+                setSubmitting(false);
+                return;
+            }
             const errs = err.response?.data?.errors;
             setError(errs ? Object.values(errs).flat().join(' ') : err.response?.data?.message || 'Unable to place order.');
             setSubmitting(false);
@@ -355,7 +365,15 @@ export default function BookingWizardPage() {
                 </div>
                 <button
                     type="button"
-                    onClick={() => setReviewSheetOpen(true)}
+                    onClick={() => {
+                        if (!user || !token) {
+                            navigate('/auth?redirect=/book');
+                            return;
+                        }
+                        setError(null);
+                        setNeedsReauth(false);
+                        setReviewSheetOpen(true);
+                    }}
                     className="w-full py-3.5 rounded-xl bg-[#FF6B00] hover:bg-[#E85E00] text-white font-bold text-sm transition"
                 >
                     Review Order
@@ -438,14 +456,33 @@ export default function BookingWizardPage() {
                             <span className="text-[#FF6B00] font-semibold">Terms &amp; Conditions</span>.
                         </p>
 
-                        <button
-                            type="button"
-                            disabled={submitting}
-                            onClick={handlePlaceOrder}
-                            className="w-full py-4 rounded-xl bg-[#FF6B00] hover:bg-[#E85E00] text-white font-bold text-sm transition disabled:opacity-60"
-                        >
-                            {submitting ? 'Placing Order...' : 'Place Order'}
-                        </button>
+                        {error && (
+                            <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+                                {error}
+                            </div>
+                        )}
+
+                        {needsReauth || !user || !token ? (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setReviewSheetOpen(false);
+                                    navigate('/auth?redirect=/book');
+                                }}
+                                className="w-full py-4 rounded-xl bg-[#FF6B00] hover:bg-[#E85E00] text-white font-bold text-sm transition"
+                            >
+                                Sign In to Place Order
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={handlePlaceOrder}
+                                className="w-full py-4 rounded-xl bg-[#FF6B00] hover:bg-[#E85E00] text-white font-bold text-sm transition disabled:opacity-60"
+                            >
+                                {submitting ? 'Placing Order...' : 'Place Order'}
+                            </button>
+                        )}
                     </div>
                 </div>
             )}

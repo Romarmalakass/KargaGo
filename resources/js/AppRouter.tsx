@@ -25,7 +25,7 @@ import AdminAnalyticsPage from '@/pages/admin/AdminAnalyticsPage';
 import OtaUpdater from '@/components/OtaUpdater';
 
 export default function AppRouter() {
-    const { token, setUser } = useAuthStore();
+    const { token, setUser, logout } = useAuthStore();
 
     useEffect(() => {
         if (!token) return;
@@ -36,9 +36,12 @@ export default function AppRouter() {
                         setUser(res.data.user);
                     }
                 })
-                .catch(() => {
-                    // Never auto-logout on temporary network issues or server restarts;
-                    // user stays signed in until they explicitly click Logout.
+                .catch((err) => {
+                    // Only clear session if the server explicitly rejects the token with 401;
+                    // never log out on temporary network issues, offline states, or server wakes.
+                    if (err?.response?.status === 401) {
+                        logout();
+                    }
                 });
         };
         refreshMe();
