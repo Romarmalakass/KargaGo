@@ -43,7 +43,14 @@ class DriverDashboardController extends Controller
 
         $activeDeliveries = Booking::query()
             ->where('driver_id', $user->id)
-            ->whereIn('status', BookingStatus::activeStatuses())
+            ->whereIn('status', [
+                BookingStatus::ACCEPTED->value,
+                BookingStatus::ARRIVING_AT_PICKUP->value,
+                BookingStatus::ARRIVED_AT_PICKUP->value,
+                BookingStatus::PACKAGE_PICKED_UP->value,
+                BookingStatus::IN_TRANSIT->value,
+                BookingStatus::ARRIVED_AT_DROPOFF->value,
+            ])
             ->with(['vehicleCategory', 'customer:id,name,phone', 'stops', 'items', 'fareBreakdown'])
             ->latest()
             ->get();

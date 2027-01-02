@@ -125,4 +125,41 @@ class DispatchEngineTest extends TestCase
         $this->assertCount(2, $offers);
         $this->assertEqualsCanonicalizing([$d1->id, $d2->id], $offers->pluck('driver_profile_id')->all());
     }
+
+    public function test_marketplace_shows_available_orders_for_verified_driver_even_outside_radius(): void
+    {
+        $farDriver = $this->createEligibleDriver(15.0500, 120.7000, 'KG-DISTANT');
+        $customer = User::factory()->create(['role' => 'customer']);
+        $category = VehicleCategory::query()->where('slug', 'motorcycle')->firstOrFail();
+
+        $booking = Booking::query()->create([
+            'tracking_number' => 'KG-DISP-3',
+            'share_token' => 'share-disp-3',
+            'customer_id' => $customer->id,
+            'vehicle_category_id' => $category->id,
+            'status' => BookingStatus::AVAILABLE->value,
+            'dispatch_strategy' => 'nearest',
+            'pickup_address' => 'Ayala Makati',
+            'pickup_lat' => 14.5566,
+            'pickup_lng' => 121.0235,
+            'pickup_contact_name' => 'A',
+            'pickup_contact_phone' => '0917',
+            'dropoff_address' => 'BGC',
+            'dropoff_lat' => 14.5508,
+            'dropoff_lng' => 121.0510,
+            'dropoff_contact_name' => 'B',
+            'dropoff_contact_phone' => '0918',
+            'total_amount' => 100,
+        ]);
+
+        // Even >60km away, radius fallback dispatches a pending offer and marketplace shows it
+        $offers = app(DispatchEngineService::class)->dispatch($booking);
+        $this->assertCount(1, $offers);
+        $this->assertEquals('pending', $offers->first()->fresh()->status);
+
+        $this->actingAs($farDriver->user, 'sanctum')
+            ->getJson('/api/driver/marketplace')
+            ->assertOk()
+            ->assertJsonCount(1, 'offers');
+    }
 }

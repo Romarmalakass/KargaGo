@@ -65,7 +65,7 @@ class DriverOrderController extends Controller
         $categoryId = $profile->primaryVehicle?->vehicle_category_id;
 
         $availableOrders = [];
-        if ($profile->is_online && $categoryId) {
+        if ($categoryId) {
             $offeredBookingIds = $offers->pluck('booking_id')->all();
 
             $availableOrders = Booking::query()

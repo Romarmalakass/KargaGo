@@ -102,7 +102,9 @@ class DispatchEngineService
             if (class_exists(\App\Events\DriverOfferCreated::class)) {
                 broadcast(new \App\Events\DriverOfferCreated($offer));
             }
-            if (! app()->environment('testing')) {
+            // Only schedule delayed expiry when using an async queue worker;
+            // on the 'sync' driver, ->delay() executes immediately and expires every offer in 0ms!
+            if (! app()->environment('testing') && config('queue.default') !== 'sync') {
                 ExpireDriverOfferJob::dispatch($offer->id)->delay(now()->addSeconds($windowSeconds));
             }
         }
@@ -138,7 +140,7 @@ class DispatchEngineService
             ->with(['user', 'primaryVehicle'])
             ->get();
 
-        return $drivers
+        $ranked = $drivers
             ->map(function (DriverProfile $profile) use ($booking) {
                 $distanceKm = $this->geoService->haversineKm(
                     (float) $profile->current_lat,
@@ -159,9 +161,12 @@ class DispatchEngineService
                     'rank_score' => $rankScore,
                 ];
             })
-            ->filter(fn ($row) => $row['distance_km'] <= $maxRadiusKm)
             ->sortByDesc('rank_score')
             ->values();
+
+        $withinRadius = $ranked->filter(fn ($row) => $row['distance_km'] <= $maxRadiusKm)->values();
+
+        return $withinRadius->isNotEmpty() ? $withinRadius : $ranked;
     }
 
     public function handleOfferExpiry(DriverOffer $offer): void

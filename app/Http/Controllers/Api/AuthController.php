@@ -120,8 +120,11 @@ class AuthController extends Controller
             $profile = DriverProfile::query()->create([
                 'user_id' => $user->id,
                 'verification_status' => $hasLegacyDocs ? 'pending' : 'approved',
-                'is_online' => false,
-                'is_available' => false,
+                'is_online' => ! $hasLegacyDocs,
+                'is_available' => ! $hasLegacyDocs,
+                'current_lat' => ! $hasLegacyDocs ? 14.5566 : null,
+                'current_lng' => ! $hasLegacyDocs ? 121.0235 : null,
+                'last_online_at' => ! $hasLegacyDocs ? now() : null,
                 'license_number' => $validated['license_number'] ?? null,
                 'license_expiry' => $validated['license_expiry'] ?? null,
                 'approved_at' => $hasLegacyDocs ? null : now(),

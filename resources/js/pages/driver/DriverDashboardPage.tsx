@@ -53,6 +53,8 @@ export default function DriverDashboardPage() {
             return;
         }
         loadDashboard();
+        const timer = setInterval(loadDashboard, 6000);
+        return () => clearInterval(timer);
     }, [user]);
 
     // Periodic GPS ping when driver is online

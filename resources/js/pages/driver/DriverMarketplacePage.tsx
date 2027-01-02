@@ -41,7 +41,7 @@ export default function DriverMarketplacePage() {
 
     useEffect(() => {
         load();
-        const timer = setInterval(load, 8000);
+        const timer = setInterval(load, 4000);
         const echo = getEcho();
         const driverProfileId = (user as any)?.driver_profile?.id;
         if (echo && driverProfileId) {
@@ -59,6 +59,14 @@ export default function DriverMarketplacePage() {
         setError(null);
         setBusyId(bookingId);
         try {
+            if (!isOnline) {
+                await api.post('/driver/availability', {
+                    is_online: true,
+                    latitude: 14.5566,
+                    longitude: 121.0235,
+                });
+                setIsOnline(true);
+            }
             await api.post(`/driver/bookings/${bookingId}/accept`);
             navigate(`/driver/active/${bookingId}`);
         } catch (err: any) {

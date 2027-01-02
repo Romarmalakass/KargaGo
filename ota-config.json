@@ -1,6 +1,6 @@
 {
-  "version": "1.3.4",
-  "notes": "Persistent profile & motor photos in PostgreSQL, sleek top-down orange motorcycle map icon, and reliable orange route line rendering.",
+  "version": "1.3.5",
+  "notes": "Fixed driver offer expiration on sync queue, auto-online new drivers, and reliable marketplace & active delivery visibility.",
   "required": false,
   "minNativeVersionCode": 1
 }
