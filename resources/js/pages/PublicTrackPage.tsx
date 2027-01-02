@@ -291,7 +291,7 @@ export default function PublicTrackPage() {
           ];
 
     return (
-        <div className="min-h-screen h-[100dvh] bg-[#F7F7F7] max-w-md mx-auto flex flex-col bg-white md:shadow-xl overflow-hidden">
+        <div className="min-h-screen h-[100dvh] max-w-md mx-auto flex flex-col bg-white md:shadow-xl overflow-hidden">
             {/* Clean White Top Header matching Reference 2 */}
             <header className="px-4 py-3 bg-white border-b border-gray-100 flex items-center justify-between shrink-0 z-30">
                 <div className="w-7 h-7 rounded-full bg-[#FF6B00] text-white font-extrabold text-xs flex items-center justify-center">
@@ -325,7 +325,7 @@ export default function PublicTrackPage() {
                 </div>
 
                 {/* Top Floating Status Strip inside Map */}
-                <div className="absolute top-3 left-3 right-3 z-20 bg-white/95 backdrop-blur rounded-2xl px-4 py-3 kargago-shadow border border-gray-100 flex items-start gap-2.5 text-sm">
+                <div className="absolute top-1.5 left-2 right-2 z-20 bg-white/95 backdrop-blur rounded-xl px-3.5 py-2.5 kargago-shadow border border-gray-100/80 flex items-start gap-2 text-[13px]">
                     <span className="text-[#FF6B00] font-bold mt-0.5 shrink-0">&#9432;</span>
                     <div className="min-w-0 flex-1 leading-snug text-[#292929] font-medium">
                         <span>{bannerPrefix}</span>

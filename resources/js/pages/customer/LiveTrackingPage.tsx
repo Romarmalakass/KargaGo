@@ -374,10 +374,14 @@ export default function LiveTrackingPage() {
 
                 {/* Floating Driver En Route Card matching Reference Screenshot */}
                 {!isFindingDriver && booking.driver && (
-                    <div className="absolute top-3 left-3 right-3 z-20 bg-white/95 backdrop-blur rounded-2xl px-4 py-3 kargago-shadow border border-gray-100 flex items-start gap-2.5 text-sm">
+                    <div className="absolute top-1.5 left-2 right-2 z-20 bg-white/95 backdrop-blur rounded-xl px-3.5 py-2.5 kargago-shadow border border-gray-100/80 flex items-start gap-2 text-[13px]">
                         <span className="text-[#FF6B00] font-bold mt-0.5 shrink-0">&#9432;</span>
                         <span className="text-[#292929] font-medium leading-snug">
-                            {isFinished ? 'Delivered to ' : 'The driver is on the way to '}
+                            {isFinished
+                                ? 'Delivered to '
+                                : ['ARRIVED_AT_PICKUP', 'ARRIVED_AT_DROPOFF'].includes(booking.status)
+                                ? 'The driver has arrived at '
+                                : 'The driver is on the way to '}
                             <span className="text-[#FF6B00] font-semibold">
                                 {goingToDropoff ? booking.dropoff_address : booking.pickup_address}
                             </span>

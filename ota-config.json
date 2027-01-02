@@ -1,6 +1,6 @@
 {
-  "version": "1.3.8",
-  "notes": "Direct Chat Customer button on Driver Dashboard & Active Delivery header with pinned reply bar and error feedback.",
+  "version": "1.3.9",
+  "notes": "Guaranteed orange MapLibre route line, target bullseye pin & bottom-left ETA badge, and tight top banner matching reference tracking view.",
   "required": false,
   "minNativeVersionCode": 1
 }

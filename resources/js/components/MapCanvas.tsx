@@ -84,8 +84,8 @@ const MAPLIBRE_STYLE: maplibregl.StyleSpecification = {
             },
             paint: {
                 'line-color': '#FF6B00',
-                'line-width': 5,
-                'line-opacity': 0.94,
+                'line-width': 5.5,
+                'line-opacity': 0.96,
             },
         },
     ],
@@ -95,21 +95,25 @@ function createPinElement(m: MapMarkerPoint, showRadar: boolean): HTMLElement {
     const wrapper = document.createElement('div');
     wrapper.style.position = 'relative';
     wrapper.style.display = 'flex';
-    wrapper.style.flexDirection = 'column';
     wrapper.style.alignItems = 'center';
+    wrapper.style.justifyContent = 'center';
 
     if (m.etaText) {
         const eta = document.createElement('div');
+        eta.style.position = 'absolute';
+        eta.style.right = '22px';
+        eta.style.top = '18px';
+        eta.style.zIndex = '3';
         eta.style.background = '#FFFFFF';
         eta.style.color = '#292929';
         eta.style.padding = '5px 10px';
         eta.style.borderRadius = '10px';
         eta.style.boxShadow = '0 4px 14px rgba(0,0,0,0.16)';
-        eta.style.marginBottom = '6px';
         eta.style.whiteSpace = 'nowrap';
         eta.style.display = 'flex';
         eta.style.alignItems = 'center';
         eta.style.gap = '4px';
+        eta.style.pointerEvents = 'none';
 
         const match = m.etaText.match(/^(\d+)\s+(.+)$/);
         if (match) {
@@ -181,8 +185,12 @@ function createPinElement(m: MapMarkerPoint, showRadar: boolean): HTMLElement {
             pin.style.height = '28px';
             pin.style.borderRadius = '9999px';
             pin.style.background = '#FFFFFF';
-            pin.style.border = '6px solid #FF6B00';
-            pin.style.boxShadow = '0 4px 12px rgba(255,107,0,0.45)';
+            pin.style.border = '2px solid #FFFFFF';
+            pin.style.boxShadow = '0 4px 12px rgba(255,107,0,0.42)';
+            pin.style.display = 'flex';
+            pin.style.alignItems = 'center';
+            pin.style.justifyContent = 'center';
+            pin.innerHTML = `<div style="width:22px;height:22px;border-radius:9999px;background:#FF6B00;display:flex;align-items:center;justify-content:center;"><div style="width:12px;height:12px;border-radius:9999px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;"><div style="width:6px;height:6px;border-radius:9999px;background:#FF6B00;"></div></div></div>`;
         }
     } else if (m.type === 'dropoff') {
         pin.style.width = '30px';
@@ -265,8 +273,8 @@ export default function MapCanvas({
     const containerRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     const activeMarkersRef = useRef<maplibregl.Marker[]>([]);
-    const mapLoadedRef = useRef(false);
     const latestLineCoordsRef = useRef<number[][]>([]);
+    const syncRouteFnRef = useRef<() => boolean>(() => false);
 
     useEffect(() => {
         if (!containerRef.current || mapRef.current) return;
@@ -283,40 +291,43 @@ export default function MapCanvas({
             map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
         }
 
-        const syncLatestRoute = () => {
+        const syncLatestRoute = (): boolean => {
+            const coords = latestLineCoordsRef.current;
             const src = map.getSource('kargago-route') as maplibregl.GeoJSONSource | undefined;
-            if (src) {
-                src.setData({
-                    type: 'FeatureCollection',
-                    features:
-                        latestLineCoordsRef.current.length >= 2
-                            ? [
-                                  {
-                                      type: 'Feature',
-                                      properties: {},
-                                      geometry: {
-                                          type: 'LineString',
-                                          coordinates: latestLineCoordsRef.current,
-                                      },
+            if (!src) return false;
+
+            src.setData({
+                type: 'FeatureCollection',
+                features:
+                    coords.length >= 2
+                        ? [
+                              {
+                                  type: 'Feature',
+                                  properties: {},
+                                  geometry: {
+                                      type: 'LineString',
+                                      coordinates: coords,
                                   },
-                              ]
-                            : [],
-                });
-            }
+                              },
+                          ]
+                        : [],
+            });
+            return true;
         };
 
-        map.on('style.load', () => {
-            mapLoadedRef.current = true;
-            syncLatestRoute();
-        });
+        syncRouteFnRef.current = syncLatestRoute;
 
+        map.on('style.load', syncLatestRoute);
+        map.on('styledata', syncLatestRoute);
         map.on('load', () => {
-            mapLoadedRef.current = true;
             map.resize();
             syncLatestRoute();
         });
 
-        const delayedResize = setTimeout(() => map.resize(), 180);
+        const delayedResize = setTimeout(() => {
+            map.resize();
+            syncLatestRoute();
+        }, 180);
 
         if (onMapClick) {
             map.on('click', (e: maplibregl.MapMouseEvent) => {
@@ -336,9 +347,9 @@ export default function MapCanvas({
             ro.disconnect();
             activeMarkersRef.current.forEach((mk) => mk.remove());
             activeMarkersRef.current = [];
+            syncRouteFnRef.current = () => false;
             map.remove();
             mapRef.current = null;
-            mapLoadedRef.current = false;
         };
     }, []);
 
@@ -384,43 +395,37 @@ export default function MapCanvas({
                       .filter((m) => m.type === 'pickup' || m.type === 'stop' || m.type === 'dropoff' || m.type === 'driver')
                       .map((m) => [m.lng, m.lat]);
 
-        latestLineCoordsRef.current = lineCoords;
-
-        const updateRouteLayer = () => {
-            const src = map.getSource('kargago-route') as maplibregl.GeoJSONSource | undefined;
-            if (src) {
-                src.setData({
-                    type: 'FeatureCollection',
-                    features:
-                        lineCoords.length >= 2
-                            ? [
-                                  {
-                                      type: 'Feature',
-                                      properties: {},
-                                      geometry: {
-                                          type: 'LineString',
-                                          coordinates: lineCoords,
-                                      },
-                                  },
-                              ]
-                            : [],
-                });
+        lineCoords.forEach(([lng, lat]) => {
+            if (Number.isFinite(lng) && Number.isFinite(lat)) {
+                bounds.extend([lng, lat]);
             }
-        };
+        });
 
-        if (mapLoadedRef.current || map.isStyleLoaded()) {
-            updateRouteLayer();
-        } else {
-            map.once('style.load', updateRouteLayer);
+        latestLineCoordsRef.current = lineCoords;
+        const synced = syncRouteFnRef.current();
+        let retryFast: ReturnType<typeof setTimeout> | null = null;
+        let retrySlow: ReturnType<typeof setTimeout> | null = null;
+        if (!synced) {
+            retryFast = setTimeout(() => syncRouteFnRef.current(), 120);
+            retrySlow = setTimeout(() => syncRouteFnRef.current(), 450);
         }
 
-        if (fitBounds && validCount >= 2) {
-            map.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 400 });
+        if (fitBounds && (validCount >= 2 || lineCoords.length >= 2) && !bounds.isEmpty()) {
+            map.fitBounds(bounds, {
+                padding: { top: 108, bottom: 56, left: 52, right: 52 },
+                maxZoom: 15,
+                duration: 350,
+            });
         } else if (validCount === 1) {
             const only = markers[0];
             map.setCenter([only.lng, only.lat]);
             map.setZoom(zoom);
         }
+
+        return () => {
+            if (retryFast) clearTimeout(retryFast);
+            if (retrySlow) clearTimeout(retrySlow);
+        };
     }, [markers, routeCoordinates, fitBounds, showRadar, zoom]);
 
     return (
